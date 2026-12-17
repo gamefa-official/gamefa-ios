@@ -1,0 +1,184 @@
+import SwiftUI
+import UIKit
+
+/** The app's own log, for a support message: everything it writes to stderr (NSLog), the last of it. */
+enum AppLog {
+    private static var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("app.log") }
+
+    static func start() {
+        if Gamefa.demo { return }
+        let f = file
+        let attrs = try? FileManager.default.attributesOfItem(atPath: f.path)
+        let n = (attrs?[.size] as? NSNumber)?.intValue ?? 0
+        if n > 2_000_000 { try? FileManager.default.removeItem(at: f) }
+        freopen(f.path, "a", stderr)
+        NSLog("---- Gamefa iOS %@ started", Gamefa.version)
+    }
+
+    static func tail() -> String {
+        guard let d = try? Data(contentsOf: file) else { return "(no log)" }
+        return String(decoding: d.suffix(90_000), as: UTF8.self)
+    }
+}
+
+/** A message to gamefa's support with the app's state and log, and the answers so far. */
+struct SupportPanel: View {
+    @EnvironmentObject var m: AppModel
+    @Environment(\.kit) var k
+    @Environment(\.openURL) var openURL
+    @State private var text = ""
+    @State private var sending = false
+    @State private var note = ""
+    @State private var replies: [(id: Int, question: String, text: String)] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Muted("مشکل را کامل بنویسید؛ وضعیت برنامه هم خودش فرستاده می‌شود. جواب همین‌جا می‌آید.")
+            TextEditor(text: $text)
+                .font(k.font(k.base)).foregroundColor(k.text)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 130)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 14).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(k.line, lineWidth: 1))
+            KButton(sending ? "در حال ارسال…" : "ارسال به پشتیبانی", primary: true) { send() }.disabled(sending)
+            if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
+            KButton("گروه تلگرامی برنامه") { if let u = URL(string: Gamefa.telegram) { openURL(u) } }
+            if !replies.isEmpty { H3("جواب‌های پشتیبانی") }
+            ForEach(replies, id: \.id) { r in
+                Box(pad: 14) {
+                    if !r.question.isEmpty { Muted(r.question, small: true) }
+                    Text(r.text).font(k.font(k.base)).foregroundColor(k.text).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                }
+            }
+        }
+        .padding(.top, 8)
+        .task { await load() }
+    }
+
+    private func load() async {
+        let (code, j) = await Gamefa.server("/replies?all=1&key=" + Gamefa.token)
+        guard code == 200, let l = j["replies"] as? [[String: Any]] else { return }
+        replies = l.map { (($0["id"] as? NSNumber)?.intValue ?? 0, $0["question"] as? String ?? "", $0["text"] as? String ?? "") }
+    }
+
+    private func send() {
+        let msg = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard msg.count >= 3 else {
+            note = "اول مشکل را بنویسید."
+            return
+        }
+        sending = true
+        note = ""
+        let state = "\(m.state) \(m.detail ?? "") · \(m.statusText)"
+        let core = m.core
+        let areas = m.cfg.areaList().map { "\(Cfg.s($0, "id"))\(Cfg.b($0, "enabled") ? "+" : "-")" }.joined(separator: " ")
+        let console = "\(Prefs.console) ps5=\(Ps5.saved != nil) account=\(Ps5.accountId.isEmpty ? "none" : "set")"
+        let sys = UIDevice.current.systemName + " " + UIDevice.current.systemVersion
+        Task { @MainActor in
+            let perf = await Task.detached { core?.engine.perfJson() ?? "" }.value
+            let tvs = await Task.detached { core?.pairedTvs().map { "\($0.name) \($0.online ? "online" : "offline")" }.joined(separator: ", ") ?? "" }.value
+            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nCore perf: \(perf.prefix(3000))\n"
+            let body: [String: Any] = ["kind": "support", "platform": "ios", "v": "iOS " + Gamefa.version, "device": Gamefa.device() + " · " + sys,
+                                       "key": Gamefa.token, "text": t, "message": msg, "logcat": AppLog.tail()]
+            let (code, j) = await Gamefa.server("/report", body, timeout: 40)
+            sending = false
+            if code == 200, j["ok"] as? Bool == true {
+                text = ""
+                note = "✓ پیام شما به پشتیبانی گیمفا ارسال شد."
+            } else {
+                note = "پیام ارسال نشد. " + Gamefa.failText(code)
+            }
+        }
+    }
+}
+
+extension Gamefa {
+    /** the model ("iPhone16,2") */
+    static func device() -> String {
+        var s = utsname()
+        uname(&s)
+        return withUnsafePointer(to: &s.machine) { $0.withMemoryRebound(to: CChar.self, capacity: Int(_SYS_NAMELEN)) { String(cString: $0) } }
+    }
+}
+
+/** How to use it, step by step, and the usual questions. */
+struct GuidePanel: View {
+    @Environment(\.kit) var k
+
+    private static let parts: [(String, [String])] = [
+        ("شروع با PS5", [
+            "روی PS5: Settings › System › Remote Play را روشن کنید.",
+            "یک حساب PSN دوم (رایگان) بسازید و یک بار روی همان PS5 با آن وارد شوید. با حسابی که با آن بازی می‌کنید وصل نشوید، وگرنه دسته قطع می‌شود.",
+            "در برنامه «منبع» › PS5: آیدی حساب دوم را بنویسید، PS5 را انتخاب کنید و کد ۸ رقمی را وارد کنید. کد را باید با همان حساب دوم بگیرید: Settings › System › Remote Play › Link Device.",
+            "بازی را با حساب اصلی خودتان باز کنید و در برنامه «شروع ترجمه» را بزنید.",
+        ]),
+        ("دیدن زیرنویس", [
+            "روی گوشی: «ترجمه‌های زنده» را تمام‌صفحه کنید و گوشی را کنار تلویزیون بگذارید.",
+            "روی تلویزیون: برنامهٔ تلویزیون گیمفا را نصب کنید (gamefa.net/app) و در «نمایش روی» با کد ۶ رقمی به گوشی وصلش کنید.",
+            "گوشی و کنسول (و تلویزیون) باید روی یک وای‌فای باشند و VPN گوشی خاموش باشد.",
+            "برنامه را هنگام بازی باز نگه دارید؛ iOS برنامه‌های پس‌زمینه را متوقف می‌کند.",
+        ]),
+        ("دوبله", [
+            "در تنظیمات زیرنویس بازی «Speaker Names» را روشن کنید؛ بدون نام گوینده دوبله پخش نمی‌شود.",
+            "دوبله از گوشی پخش می‌شود. صدای رسانهٔ گوشی را زیاد کنید.",
+        ]),
+        ("پیام‌های رایج", [
+            "PS5 پیدا نشد: روشن باشد، روی همان وای‌فای باشد و در تنظیمات آیفون › گیمفا › Local Network روشن باشد.",
+            "کد پذیرفته نشد: کد را با حساب دوم بگیرید و همان لحظه وارد کنید؛ هر بار کد تازه می‌شود.",
+            "Remote Play در حال استفاده است: برنامهٔ رسمی PS Remote Play را روی همهٔ دستگاه‌ها ببندید.",
+            "برنامه باز نمی‌شود یا منقضی شده است: با Apple ID رایگان، نصب ۷ روز اعتبار دارد؛ همان فایل را دوباره نصب کنید (اطلاعات شما می‌ماند).",
+        ]),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Self.parts, id: \.0) { title, steps in
+                SectionTitle(title)
+                Box(pad: 16) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
+                        HStack(alignment: .top, spacing: 10) {
+                            Text("•").font(k.font(k.base, .bold)).foregroundColor(k.accentUi)
+                            Text(s).font(k.font(k.base)).foregroundColor(k.text)
+                                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, i == 0 ? 0 : 10)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** More's rows of Gamefa's own: the account, the dub, the guide, support, the newest version, the licences. */
+struct GamefaRows: View {
+    @EnvironmentObject var m: AppModel
+    @Environment(\.kit) var k
+    @Environment(\.openURL) var openURL
+    @State private var askOut = false
+    @State private var dub = Dub.on
+
+    var body: some View {
+        Box(pad: 16) {
+            SettingRow(icon: "waveform", label: "دوبلهٔ فارسی") {
+                Toggle("", isOn: Binding(get: { dub }, set: { dub = $0; Dub.on = $0 })).labelsHidden().tint(k.accentUi).accessibilityLabel("دوبلهٔ فارسی")
+            }
+            Line()
+            SettingRow(icon: "book", label: "راهنما", action: { m.go("guide") }) { Chevron() }
+            Line()
+            SettingRow(icon: "bubble.left.and.bubble.right", label: "پیام به پشتیبانی", action: { m.go("support") }) { Chevron() }
+            Line()
+            SettingRow(icon: "paperplane", label: "گروه تلگرامی برنامه", action: { if let u = URL(string: Gamefa.telegram) { openURL(u) } }) { Chevron() }
+            Line()
+            SettingRow(icon: "person.crop.circle", label: Gamefa.name.isEmpty ? "حساب گیمفا" : Gamefa.name, action: { askOut = true }) {
+                Text("خروج").font(k.font(k.base - 0.5)).foregroundColor(k.err)
+            }
+            Line()
+            SettingRow(icon: "chevron.left.forwardslash.chevron.right", label: "مجوزهای متن‌باز", action: { if let u = URL(string: "https://github.com/gamefa-official/gamefa-ios") { openURL(u) } }) { Chevron() }
+        }
+        .confirmationDialog("از حساب گیمفا خارج می‌شوید؟", isPresented: $askOut, titleVisibility: .visible) {
+            Button("خروج", role: .destructive) { m.logOut() }
+        }
+    }
+}

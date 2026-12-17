@@ -1,0 +1,238 @@
+import AVFoundation
+import CryptoKit
+import Foundation
+
+/**
+ * The Persian dub, played on the phone while the game plays on the TV (the Android app's run/Dub.kt): each line with
+ * its speaker's name has one voice file on gamefa's server, named by the line's key; a voice the server lacks is made
+ * there at once. They play one after another, faster while behind the subtitles. Main thread.
+ */
+final class Dub: NSObject, AVAudioPlayerDelegate {
+    static let shared = Dub()
+
+    static var on: Bool {
+        get { UserDefaults.standard.object(forKey: "gamefa_dub") as? Bool ?? true }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "gamefa_dub")
+            if !newValue { shared.stop() }
+        }
+    }
+
+    private final class Pending {
+        let key: String
+        let at: Date
+        var file: URL?
+        var failed = false
+        init(_ k: String, _ a: Date) { key = k; at = a }
+    }
+
+    private var queue: [Pending] = []
+    private var said: [(String, Date)] = []
+    private var lastId: UInt64?
+    private var player: AVAudioPlayer?
+    private var playingAt = Date()
+    private(set) var asked = 0
+    private(set) var played = 0
+    private(set) var lastError = ""
+    private var named = 0
+    private var plain = 0
+
+    /** the game's lines come without their speakers' names (its Speaker Names is off): no voice can be chosen */
+    var noNames: Bool { plain >= 15 && named * 10 < plain }
+
+    var status: String { "on=\(Dub.on) named=\(named) plain=\(plain) asked=\(asked) played=\(played) waiting=\(queue.count) err=\(lastError)" }
+
+    private let folder: URL = {
+        let f = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("voices", isDirectory: true)
+        try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        return f
+    }()
+
+    func stop() {
+        queue.removeAll()
+        player?.stop()
+        player = nil
+        lastId = nil
+    }
+
+    /** The core's latest lines, oldest first, while translating. */
+    func lines(_ all: [RecentLine]) {
+        guard Dub.on, let newest = all.map({ $0.id }).max() else { return }
+        guard let last = lastId, newest >= last else {
+            lastId = newest
+            return
+        }
+        // (a translation arrives on its line a moment later: such a line is looked at again)
+        for l in all.sorted(by: { $0.id < $1.id }) where l.id > last {
+            if l.text.isEmpty || l.text == "…" {
+                if Date().timeIntervalSince1970 * 1000 - Double(l.atMs) < 12_000 { break }
+                lastId = l.id
+                continue
+            }
+            lastId = l.id
+            if l.area == "subtitles" { each(l) }
+        }
+    }
+
+    private func each(_ l: RecentLine) {
+        let en = l.en.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let fa = l.text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if en.count > 1 && en.count == fa.count {
+            for i in en.indices { add(en[i], fa[i]) }
+        } else {
+            add(l.en, l.text)
+        }
+    }
+
+    private func add(_ en: String, _ fa: String) {
+        let has = Dub.named(en) && !Dub.languageTag(en)
+        if has { named += 1 } else if en.split(separator: " ").count >= 3 { plain += 1 }
+        guard has, !Dub.locals(en) else { return }
+        let now = Date()
+        said.removeAll { now.timeIntervalSince($0.1) > 30 }
+        if said.contains(where: { Dub.similar($0.0, en) }) { return }
+        said.append((en, now))
+        let p = Pending(Dub.key(en), now)
+        queue.append(p)
+        asked += 1
+        Task { @MainActor in
+            let f = await self.fetch(p.key, en, fa)
+            p.file = f
+            p.failed = f == nil
+            self.next()
+        }
+    }
+
+    private func next() {
+        while player == nil, let p = queue.first {
+            // (far behind: the oldest are not said at all)
+            if p.failed || queue.count > 3 || Date().timeIntervalSince(p.at) > 15 {
+                queue.removeFirst()
+                continue
+            }
+            guard let f = p.file else { return }
+            queue.removeFirst()
+            do {
+                let s = AVAudioSession.sharedInstance()
+                if s.category != .playback { try s.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
+                try s.setActive(true)
+                let a = try AVAudioPlayer(contentsOf: f)
+                a.delegate = self
+                a.enableRate = true
+                let behind = Date().timeIntervalSince(p.at)
+                a.rate = Float(min(1.7, max(1 + 0.15 * Double(queue.count), behind > 8 ? 1.7 : behind > 5 ? 1.5 : behind > 3 ? 1.3 : 1)))
+                a.volume = 1
+                guard a.play() else { lastError = "play"; continue }
+                player = a
+                played += 1
+            } catch {
+                lastError = "\(error)".prefix(80).description
+                try? FileManager.default.removeItem(at: f)
+            }
+        }
+    }
+
+    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
+        DispatchQueue.main.async {
+            if self.player === p { self.player = nil }
+            self.next()
+        }
+    }
+
+    // ---- the voices: kept on the phone (the oldest go past 60 MB)
+
+    private func fetch(_ k: String, _ en: String, _ fa: String) async -> URL? {
+        let f = folder.appendingPathComponent(k + ".m4a")
+        if FileManager.default.fileExists(atPath: f.path) { return f }
+        if await download(k, f) { return f }
+        let (code, j) = await Gamefa.server("/dub", ["key": Gamefa.token, "en": en, "tr": fa], timeout: 60)
+        guard code == 200, j["ok"] as? Bool == true else {
+            lastError = "dub \(code)"
+            return nil
+        }
+        return await download(j["k"] as? String ?? k, f) ? f : nil
+    }
+
+    private func download(_ k: String, _ to: URL) async -> Bool {
+        for base in [Gamefa.main, Gamefa.backup] {
+            guard let u = URL(string: "\(base)/audio/\(k).m4a") else { return false }
+            guard let (d, r) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 20)) else { continue }
+            let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 200, d.count > 500 {
+                do {
+                    try d.write(to: to, options: .atomic)
+                    trim()
+                    return true
+                } catch { return false }
+            }
+            if code == 404 { return false }
+        }
+        return false
+    }
+
+    private func trim() {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+        guard let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys)) else { return }
+        var list = all.compactMap { u -> (URL, Int, Date)? in
+            guard let v = try? u.resourceValues(forKeys: keys) else { return nil }
+            return (u, v.fileSize ?? 0, v.contentModificationDate ?? .distantPast)
+        }
+        var total = list.reduce(0) { $0 + $1.1 }
+        guard total > 60_000_000 else { return }
+        list.sort { $0.2 < $1.2 }
+        for (u, n, _) in list where total > 45_000_000 {
+            try? FileManager.default.removeItem(at: u)
+            total -= n
+        }
+    }
+
+    // ---- a line's key and its speaker, as the server and the Android app have them
+
+    static func norm(_ s: String) -> String {
+        let quotes: [Character: Character] = ["‘": "'", "’": "'", "“": "\"", "”": "\"", "–": "-", "—": "-", "\u{00a0}": " "]
+        var t = String(s.map { quotes[$0] ?? $0 })
+        t = t.replacingOccurrences(of: "[\\s\\u000B\\u001C-\\u001F\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+", with: " ", options: .regularExpression)
+        t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        t = t.replacingOccurrences(of: "\\.+$", with: "", options: .regularExpression)
+        return t.lowercased()
+    }
+
+    static func key(_ en: String) -> String {
+        Insecure.SHA1.hash(data: Data("gta6|fa|\(norm(en))".utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func named(_ en: String) -> Bool { en.range(of: "^.{1,46}?[A-Za-z]:\\s", options: .regularExpression) != nil }
+
+    private static let languages: Set<String> = ["SPANISH", "ITALIAN", "FRENCH", "GERMAN", "PORTUGUESE", "RUSSIAN", "CHINESE", "MANDARIN", "CANTONESE", "JAPANESE",
+        "KOREAN", "ARABIC", "HAITIAN", "CREOLE", "ENGLISH", "VIETNAMESE", "HINDI", "PERSIAN", "FARSI", "TURKISH", "HEBREW", "GREEK", "POLISH", "UKRAINIAN", "YIDDISH"]
+
+    private static func words(_ en: String) -> [String] {
+        guard let c = en.prefix(48).firstIndex(of: ":") else { return [] }
+        return en[..<c].uppercased().components(separatedBy: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ").inverted).filter { !$0.isEmpty }
+    }
+
+    /** "Spanish: …", "(Speaking Spanish): …": the game's language tag alone, no speaker's name */
+    static func languageTag(_ en: String) -> Bool {
+        let w = words(en).filter { $0.count > 2 && $0 != "SPEAKING" }
+        return !w.isEmpty && w.allSatisfy { languages.contains($0) }
+    }
+
+    /** the locals and the tourists are never dubbed */
+    static func locals(_ en: String) -> Bool { words(en).contains { ["LOCAL", "LOCALS", "TOURIST", "TOURISTS"].contains($0) } }
+
+    /** the same line read again, perhaps a letter or two different */
+    static func similar(_ a: String, _ b: String) -> Bool {
+        let x = Array(norm(a)), y = Array(norm(b))
+        if x == y { return true }
+        let n = max(x.count, y.count)
+        if n == 0 || abs(x.count - y.count) > n / 6 || x.isEmpty || y.isEmpty { return false }
+        var prev = Array(0...y.count)
+        for i in 1...x.count {
+            var cur = [Int](repeating: 0, count: y.count + 1)
+            cur[0] = i
+            for j in 1...y.count { cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1)) }
+            prev = cur
+        }
+        return prev[y.count] <= n / 6
+    }
+}
