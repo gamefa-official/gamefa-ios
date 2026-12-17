@@ -422,7 +422,7 @@ I18N.add("fa", {
   "PS5 (in VI Translator)": "PS5 (در گیمفا)",
   "Sign in to PSN": "ورود به PSN",
   "Find your PS5": "پیدا کردن PS5",
-  "Enter the PIN from the PS5": "PIN نمایش‌داده‌شده روی PS5 را وارد کنید",
+  "Enter the PIN from the PS5": "کد ۸ رقمی روی صفحهٔ PS5 را وارد کنید",
   "Wrong passcode. Try again:": "رمز عبور اشتباه است. دوباره امتحان کنید:",
   "The PS5 asks for your PlayStation login passcode:": "PS5 رمز ورود PlayStation شما را می‌خواهد:",
   "Send": "ارسال",

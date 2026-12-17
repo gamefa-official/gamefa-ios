@@ -166,8 +166,8 @@ final class LogicTests: XCTestCase {
     func testFontsAreBundled() {
         // (the shared core's fonts, registered before the first screen)
         Fonts.register()
-        XCTAssertNotNil(UIFont(name: "Tajawal-Bold", size: 12))
-        XCTAssertNotNil(UIFont(name: "Tajawal-Regular", size: 12))
+        // (Gamefa: Persian letters, in Noto Sans Arabic's place of Tajawal)
+        XCTAssertFalse(UIFont.fontNames(forFamilyName: "Noto Sans Arabic").isEmpty)
         XCTAssertFalse(UIFont.fontNames(forFamilyName: "Lalezar").isEmpty)
     }
 
@@ -191,5 +191,10 @@ final class LogicTests: XCTestCase {
         var d = Data(count: 64 * 36 * 4)
         d[100 * 4] = 200
         XCTAssertFalse(XboxPlayer.isBlack(d, 64, 36))
+    }
+
+    func testStreetVoicesAreNotDubbed() {
+        for t in ["Local: Hey!", "Loca: Hey!", "Locak In Spanish: Hey!", "Tourtsts: Easy.", "Driver: Move!", "Vagrants: Hey!"] { XCTAssertTrue(Dub.locals(t), t) }
+        for t in ["Lucia: Hey!", "Jason: the locals: no", "Taxi Driver: Hey!", "Cal: Hey!", "Lori: Hey!", "Hey there"] { XCTAssertFalse(Dub.locals(t), t) }
     }
 }

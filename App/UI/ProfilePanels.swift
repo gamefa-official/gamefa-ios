@@ -94,7 +94,7 @@ struct AreasPanel: View {
     @State private var showSample = true
     @State private var styleOpen = Set<String>()
     @State private var deleting: NSMutableDictionary?
-    private let sample = "هذا نص تجريبي لمعاينة شكل الترجمة على الشاشة"
+    private let sample = "این یک متن نمونه است تا جای ترجمه را روی صفحه ببینید"
 
     var body: some View {
         let cfg = m.cfg

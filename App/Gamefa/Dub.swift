@@ -217,8 +217,30 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         return !w.isEmpty && w.allSatisfy { languages.contains($0) }
     }
 
-    /** the locals and the tourists are never dubbed */
-    static func locals(_ en: String) -> Bool { words(en).contains { ["LOCAL", "LOCALS", "TOURIST", "TOURISTS"].contains($0) } }
+    /** the locals, the tourists, the vagrants and the drivers are never dubbed, their names read a letter or two off too
+        ("Loca:", "Tourtsts:"); "Taxi Driver" and the like keep a voice */
+    static func locals(_ en: String) -> Bool {
+        guard let c = en.prefix(48).firstIndex(of: ":") else { return false }
+        var ws = en[..<c].uppercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        if let i = ws.firstIndex(of: "IN"), i > 0 { ws = Array(ws[..<i]) }
+        return ws.contains { oneOf($0, ["LOCAL", "LOCALS", "TOURIST", "TOURISTS", "VAGRANT", "VAGRANTS"]) } || (ws.count == 1 && oneOf(ws[0], ["DRIVER", "DRIVERS"]))
+    }
+
+    private static func oneOf(_ word: String, _ list: [String]) -> Bool {
+        let w = word.replacingOccurrences(of: "0", with: "O").replacingOccurrences(of: "1", with: "L").filter { $0 >= "A" && $0 <= "Z" }
+        if w.count < 4 || ["RIVER", "RIVERS", "DIVER", "DIVERS"].contains(w) { return false }
+        return list.contains { abs(w.count - $0.count) <= 2 && lettersOff(Array(w), Array($0)) <= ($0.count >= 7 && w.count >= 6 ? 2 : 1) }
+    }
+
+    private static func lettersOff(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for i in a.indices {
+            var cur = [i + 1]
+            for j in b.indices { cur.append(min(row[j + 1] + 1, cur[j] + 1, row[j] + (a[i] == b[j] ? 0 : 1))) }
+            row = cur
+        }
+        return row[b.count]
+    }
 
     /** the same line read again, perhaps a letter or two different */
     static func similar(_ a: String, _ b: String) -> Bool {

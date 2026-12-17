@@ -403,6 +403,9 @@ pub fn is_llm(engine: &str) -> bool {
     engine == "claude" || engine == "openai"
 }
 
+/// The words read off a document in the hand (doctext.rs).
+pub static DOCUMENT: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+
 /// Gamefa PC 0.1.28: the last notice gtr sent with a translation (a cap full: "you can use the offline translation")
 pub static GTR_NOTICE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
@@ -728,6 +731,10 @@ impl Translator {
             "libre" => {
                 need(&cfg.libre_url, "LibreTranslate URL")?;
                 let mut body = json!({ "q": texts, "source": "en", "target": crate::langs::get(&cfg.target_lang).libre, "format": "text" });
+                // (a document's words are asked for as such: gtr keeps a lone line of words back until more players saw it)
+                if texts.iter().all(|t| DOCUMENT.lock().unwrap_or_else(|e| e.into_inner()).contains(t.to_string().as_str())) {
+                    body["page"] = json!("doc");
+                }
                 if !cfg.libre_key.is_empty() {
                     body["api_key"] = json!(cfg.libre_key);
                 }
