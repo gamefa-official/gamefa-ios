@@ -116,16 +116,36 @@ jobs:
       - name: The Xcode project
         run: xcodegen generate
 
+      # (the Simulator up first, and a second try: on a slow machine the tests waited five minutes for it and were given up; the
+      # app and its pictures are made all the same, the run's result is told at the end)
       - name: Unit tests (iPhone Simulator)
+        id: tests
+        continue-on-error: true
         run: |
+          set +e
           SIM=$(python3 ci/pick-sim.py iPhone)
           echo "simulator: $SIM"
           mkdir -p build
-          xcodebuild test -project VITranslator.xcodeproj -scheme VITranslator \
-            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd \
-            -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO > build/test.log 2>&1
+          xcodebuild build-for-testing -project VITranslator.xcodeproj -scheme VITranslator \
+            -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO > build/test-build.log 2>&1
           STATUS=$?
-          grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* " build/test.log | head -n 200
+          grep -E "error:|\*\* " build/test-build.log | head -n 100
+          [ $STATUS -eq 0 ] || exit $STATUS
+          xcrun simctl boot "$SIM"
+          xcrun simctl bootstatus "$SIM" -b | tail -2
+          for TRY in 1 2; do
+            rm -rf build/tests.xcresult
+            xcodebuild test-without-building -project VITranslator.xcodeproj -scheme VITranslator \
+              -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd \
+              -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO > build/test-$TRY.log 2>&1
+            STATUS=$?
+            grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* " build/test-$TRY.log | head -n 200
+            [ $STATUS -eq 0 ] && break
+            xcrun xcresulttool get test-results summary --path build/tests.xcresult 2>&1 | head -c 6000
+            cp ~/Library/Logs/DiagnosticReports/*.ips build/ 2>/dev/null
+            # (tests that ran and failed fail again)
+            grep -q "Test Case .*failed" build/test-$TRY.log && break
+          done
           exit $STATUS
 
       - name: The app for iPhones and iPads (unsigned)
@@ -157,10 +177,16 @@ jobs:
           path: |
             build/sim
             build/*.log
+            build/*.ips
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: ${{ !cancelled() }}
         with:
+          if-no-files-found: ignore
           name: VITranslator-unsigned-ipa
           path: build/VITranslator-unsigned.ipa
+
+      - name: The unit tests' result
+        if: steps.tests.outcome != 'success'
+        run: exit 1
