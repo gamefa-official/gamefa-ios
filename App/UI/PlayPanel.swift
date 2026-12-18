@@ -117,8 +117,12 @@ struct PlayPanel: View {
                 .font(k.font(k.base + 15, .heavy)).foregroundColor(k.text)
                 .padding(.top, 10).padding(.bottom, 6)
             glance
+            if Install.soon {
+                Callout(Install.warning, k.warn).padding(.top, 8)
+                KLink("آموزش تمدید") { if let u = URL(string: Gamefa.landing) { UIApplication.shared.open(u) } }
+            }
             if !m.newVersion.isEmpty {
-                Callout("نسخهٔ \(m.newVersion) گیمفا آماده است.", k.ok).padding(.top, 8)
+                Callout("نسخهٔ \(m.newVersion) گیمفا آماده است. روی همین برنامه نصبش کنید؛ ورود و تنظیمات می‌ماند.", k.ok).padding(.top, 8)
                 KLink("دریافت نسخهٔ تازه") { if let u = URL(string: Gamefa.landing) { UIApplication.shared.open(u) } }
             }
             if Dub.on && Dub.shared.noNames && m.state == .reading {

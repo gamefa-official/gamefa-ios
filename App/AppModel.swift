@@ -137,6 +137,7 @@ final class AppModel: ObservableObject {
 
     private init() {
         AppLog.start()
+        Install.refresh()
         CoreHost.device = UIDevice.current.name
         Gpu.watch()
         var err: String?
@@ -168,7 +169,7 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { self?.refreshLines() }
         }
         c?.statusChanged = { [weak self] msg in
-            DispatchQueue.main.async { self?.coreStatus = msg.isEmpty ? nil : msg }
+            DispatchQueue.main.async { self?.coreStatus = msg.isEmpty ? nil : L(msg) }
         }
         load()
     }

@@ -79,7 +79,7 @@ struct SupportPanel: View {
         Task { @MainActor in
             let perf = await Task.detached { core?.engine.perfJson() ?? "" }.value
             let tvs = await Task.detached { core?.pairedTvs().map { "\($0.name) \($0.online ? "online" : "offline")" }.joined(separator: ", ") ?? "" }.value
-            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nCore perf: \(perf.prefix(3000))\n"
+            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nInstall: \(Install.summary)\nCore perf: \(perf.prefix(3000))\n"
             let body: [String: Any] = ["kind": "support", "platform": "ios", "v": "iOS " + Gamefa.version, "device": Gamefa.device() + " · " + sys,
                                        "key": Gamefa.token, "text": t, "message": msg, "logcat": AppLog.tail()]
             let (code, j) = await Gamefa.server("/report", body, timeout: 40)
@@ -130,6 +130,14 @@ struct GuidePanel: View {
             "Remote Play در حال استفاده است: برنامهٔ رسمی PS Remote Play را روی همهٔ دستگاه‌ها ببندید.",
             "برنامه باز نمی‌شود یا منقضی شده است: با Apple ID رایگان، نصب ۷ روز اعتبار دارد؛ همان فایل را دوباره نصب کنید (اطلاعات شما می‌ماند).",
         ]),
+        ("نصب و تمدید", [
+            "پیام «Untrusted Developer»: Settings › General › VPN & Device Management، زیر «Developer App» روی Apple ID خودتان بزنید، بعد «Trust» و دوباره «Trust».",
+            "پیام «Developer Mode Required»: Settings › Privacy & Security › Developer Mode را روشن کنید، گوشی را ری‌استارت کنید و بعد «Turn On» را بزنید.",
+            "پیام «Unable to Verify App» یا «Trust» کار نکرد: آیفون باید به اینترنت وصل باشد تا اپل نصب را تأیید کند؛ VPN را یک بار روشن یا خاموش کنید و دوباره بزنید.",
+            "با Apple ID رایگان هر نصب ۷ روز کار می‌کند؛ روزهای باقی‌مانده در «بیشتر» › «اعتبار نصب» است و همان‌جا می‌توانید بخواهید یک روز قبل یادآوری شود.",
+            "تمدید: همان فایل را با همان Apple ID دوباره نصب کنید و برنامه را پاک نکنید؛ ورود و تنظیمات می‌ماند. با SideStore تمدید روی خود آیفون انجام می‌شود.",
+            "نسخهٔ تازه هم همین‌طور نصب می‌شود، روی همین برنامه. آموزش کامل با عکس: gamefa.net/app، بخش آیفون.",
+        ]),
     ]
 
     var body: some View {
@@ -174,6 +182,7 @@ struct GamefaRows: View {
             SettingRow(icon: "person.crop.circle", label: Gamefa.name.isEmpty ? "حساب گیمفا" : Gamefa.name, action: { askOut = true }) {
                 Text("خروج").font(k.font(k.base - 0.5)).foregroundColor(k.err)
             }
+            InstallRow()
             Line()
             SettingRow(icon: "chevron.left.forwardslash.chevron.right", label: "مجوزهای متن‌باز", action: { if let u = URL(string: "https://github.com/gamefa-official/gamefa-ios") { openURL(u) } }) { Chevron() }
         }
