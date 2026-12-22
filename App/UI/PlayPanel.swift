@@ -132,9 +132,38 @@ struct PlayPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The game being played, chosen right above the start button (owner 2026-12-22: "no need to go to the profile for it").
+    /// A game's own copy (a changed profile) is used again when the player comes back to that game.
+    private var games: some View {
+        let now = m.cfg.activeProfile().map { Cfg.s($0, "game") } ?? "gta6"
+        let list = m.cfg.builtins().filter { Cfg.games.contains(Cfg.s($0, "game")) }.map { (Cfg.s($0, "game"), Cfg.s($0, "name")) }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("بازی شما").font(k.font(k.base, .bold)).foregroundColor(k.text)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(list, id: \.0) { g in
+                    let on = g.0 == now
+                    Button { m.cfg.playGame(g.0) } label: {
+                        Text((on ? "✓ " : "") + g.1).font(k.font(k.base - 2, .bold)).foregroundColor(on ? k.text : k.muted)
+                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                            .environment(\.layoutDirection, .leftToRight)
+                            .padding(.horizontal, 6)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(RoundedRectangle(cornerRadius: 11).fill(on ? k.accentSoft : k.panel2))
+                            .overlay(RoundedRectangle(cornerRadius: 11).stroke(on ? k.accentUi : k.line, lineWidth: on ? 1.5 : 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("game-" + g.0)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.top, 14)
+    }
+
     private var startCard: some View {
         VStack(spacing: 0) {
             let running = m.state.running
+            games
             Button {
                 if running { m.stop() } else { m.start() }
             } label: {

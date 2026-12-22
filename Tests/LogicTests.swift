@@ -163,6 +163,28 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Cfg.d((c.builtins().first?["areas"] as? NSArray)?.firstObject as? NSDictionary, "x"), 0.1)
     }
 
+    func testTheGameIsChosenInPlay() {
+        // (owner 2026-12-22: the game chosen in Play itself; a changed copy is used again when the player is back at its game)
+        let d = UserDefaults(suiteName: "test-games")!
+        d.removePersistentDomain(forName: "test-games")
+        let c = Cfg(core: nil)
+        c.set(Cfg.parse(#"{"profile":"gta6","builtins":[{"id":"gta6","name":"GTA VI","game":"gta6","areas":[]},{"id":"rdr2","name":"RDR 2","game":"rdr2","areas":[{"id":"s","x":0.2}]}],"areas":[]}"#))
+        c.playGame("rdr2", d)
+        XCTAssertEqual(c.profileGame(), "rdr2")
+        XCTAssertEqual(Cfg.d(c.areaList().first, "x"), 0.2)
+        c.playGame("gta6", d)
+        c.copyProfile(c.activeProfile()!)
+        let mine = c.str("profile")
+        XCTAssertNotEqual(mine, "gta6")
+        c.playGame("gta6", d) // (the game already played: the copy stays)
+        XCTAssertEqual(c.str("profile"), mine)
+        c.playGame("rdr2", d)
+        c.playGame("gta6", d)
+        XCTAssertEqual(c.str("profile"), mine)
+        c.playGame("nothing", d)
+        XCTAssertEqual(c.str("profile"), mine)
+    }
+
     func testFontsAreBundled() {
         // (the shared core's fonts, registered before the first screen)
         Fonts.register()

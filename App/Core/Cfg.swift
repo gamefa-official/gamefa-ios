@@ -211,6 +211,20 @@ final class Cfg {
         }
     }
 
+    /// gamefa's own games (owner 2026-12-22: "four games allowed")
+    static let games = ["gta6", "rdr2", "gowr", "re9"]
+
+    /// The game chosen in Play: the player's own profile last used for it, or the built-in one.
+    func playGame(_ game: String, _ d: UserDefaults = .standard) {
+        let p = activeProfile()
+        let now = p.map { Cfg.s($0, "game") } ?? ""
+        if now == game { return }
+        if let p = p { d.set(Cfg.s(p, "id"), forKey: "prof_" + now) }
+        let last = d.string(forKey: "prof_" + game) ?? ""
+        let own = profiles().contains { Cfg.s($0, "id") == last && Cfg.s($0, "game") == game }
+        if let id = own ? last : builtins().first(where: { Cfg.s($0, "game") == game }).map({ Cfg.s($0, "id") }) { useProfile(id) }
+    }
+
     /** Use another profile: its areas, style and pages become the ones in use. */
     func useProfile(_ id: String) {
         syncProfile()
