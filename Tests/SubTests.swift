@@ -22,6 +22,15 @@ final class SubTests: XCTestCase {
         XCTAssertTrue(hours.active(now + 3500)); XCTAssertFalse(hours.active(now + 3700))
     }
 
+    func testRunningSubscription() {
+        let now = 1_800_000_000.0, until = now + 180 * 86400
+        let l = Sub.mine(["mine": ["plan": "۶ ماهه", "price": 500_000, "paid_at": now - 7200, "start": now]], until, now) { String(Int($0)) }
+        XCTAssertEqual(l.map { $0.0 }, ["مدت", "مبلغ", "تاریخ واریز", "شروع اشتراک", "پایان اشتراک", "باقی‌مانده"])
+        XCTAssertEqual(l.map { $0.1 }, ["۶ ماهه", "۵۰۰٬۰۰۰ تومان", String(Int(now - 7200)), String(Int(now)), String(Int(until)), "۱۸۰ روز"])
+        // (given by the owner, or the server not reached: only the end)
+        XCTAssertEqual(Sub.mine([:], now + 60, now) { _ in "" }.map { $0.0 }, ["پایان اشتراک", "باقی‌مانده"])
+    }
+
     func testNumbers() {
         XCTAssertEqual(Sub.money(500_000), "۵۰۰٬۰۰۰")
         XCTAssertEqual(Sub.money(5_000_000), "۵٬۰۰۰٬۰۰۰")

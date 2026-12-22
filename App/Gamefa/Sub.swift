@@ -108,6 +108,20 @@ enum Sub {
         return f.string(from: Date(timeIntervalSince1970: t))
     }
 
+    /** The running subscription, line by line: what is known of it (one given without a payment has only its end). */
+    static func mine(_ j: [String: Any], _ until: Double, _ now: Double, _ on: (Double) -> String = { day($0) }) -> [(String, String)] {
+        let m = j["mine"] as? [String: Any] ?? [:]
+        func n(_ k: String) -> Double { (m[k] as? NSNumber)?.doubleValue ?? 0 }
+        var l: [(String, String)] = []
+        if let p = m["plan"] as? String, !p.isEmpty { l.append(("مدت", p)) }
+        if n("price") > 0 { l.append(("مبلغ", money(Int(n("price"))) + " تومان")) }
+        if n("paid_at") > 0 { l.append(("تاریخ واریز", on(n("paid_at")))) }
+        if n("start") > 0 { l.append(("شروع اشتراک", on(n("start")))) }
+        l.append(("پایان اشتراک", on(until)))
+        l.append(("باقی‌مانده", fa(String(max(1, Int(((until - now) / 86400).rounded(.up))))) + " روز"))
+        return l
+    }
+
     /** a card's number in fours */
     static func fours(_ s: String) -> String {
         stride(from: 0, to: s.count, by: 4).map { i in
@@ -179,17 +193,21 @@ struct SubPanel: View {
         }
     }
 
+    /** a subscription approved and not ended (not the hours a waiting receipt gives) */
+    private var running: Bool { Sub.state.trial == 0 && Sub.state.until > Date().timeIntervalSince1970 }
+
     private var chosen: Plan? { plans.first { $0.id == plan } ?? plans.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             status
-            if answer != nil, Sub.state.open, !Sub.state.waiting {
+            // (owner 2026-12-23: "once it is active: no card numbers and no receipt until it ends; only the dates")
+            if answer != nil, Sub.state.open, !Sub.state.waiting, !running {
                 if cards.isEmpty { Muted("شمارهٔ کارت گیمفا هنوز ثبت نشده است.") } else { form }
             }
             if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
             KButton(busy ? "در حال گرفتن…" : "تازه کردن") { Task { await load() } }.disabled(busy)
-            pays
+            if !running { pays }
         }
         .padding(.top, 8)
         .task { await load() }
@@ -217,7 +235,15 @@ struct SubPanel: View {
                 Muted(busy ? "در حال گرفتن…" : "وضعیت اشتراک هنوز گرفته نشده است.")
             } else if s.until > now && s.trial == 0 {
                 H3("اشتراک شما فعال است ✓")
-                Muted("تا \(Sub.day(s.until)) (\(Sub.fa(String(Int((s.until - now) / 86400) + 1))) روز دیگر)، روی موبایل و کامپیوتر با همین حساب.")
+                ForEach(Array(Sub.mine(answer ?? [:], s.until, now).enumerated()), id: \.offset) { _, l in
+                    HStack {
+                        Text(l.0).font(k.font(k.base)).foregroundColor(k.muted)
+                        Spacer()
+                        Text(l.1).font(k.font(k.base, .bold)).foregroundColor(k.text)
+                    }
+                    .padding(.vertical, 4)
+                }
+                Muted("با همین حساب روی یک موبایل و یک کامپیوتر کار می‌کند. بعد از پایان اشتراک، خرید دوباره همین‌جا باز می‌شود.", small: true)
             } else if s.until > now {
                 H3("رسید شما رسید ✓")
                 Muted("تا ساعت \(Sub.day(s.trial, hour: true)) می‌توانید از همه چیز استفاده کنید تا گیمفا رسید را بررسی کند. بعد از تأیید، اشتراک خودش شروع می‌شود.")
@@ -241,7 +267,7 @@ struct SubPanel: View {
     }
 
     @ViewBuilder private var form: some View {
-        LabelText("۱. مدت اشتراک را انتخاب کنید" + (Sub.state.until > Date().timeIntervalSince1970 ? " (به پایان اشتراک فعلی اضافه می‌شود)" : "") + ":")
+        LabelText("۱. مدت اشتراک را انتخاب کنید:")
         ForEach(plans) { p in
             let on = p.id == chosen?.id
             Button { if !busy { plan = p.id } } label: {
