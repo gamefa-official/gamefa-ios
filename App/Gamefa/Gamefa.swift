@@ -35,7 +35,7 @@ enum Gamefa {
 
     /** What the core always runs with: gamefa's server, Persian, this member's key. */
     static func settings() -> [String: Any] {
-        ["engine": "libre", "libre_url": main, "libre_key": token, "target_lang": "fa", "ui_lang": "fa"]
+        ["engine": "libre", "libre_url": Server.now, "libre_key": token, "target_lang": "fa", "ui_lang": "fa"]
     }
 
     static func isToken(_ t: String) -> Bool {
@@ -72,13 +72,14 @@ enum Gamefa {
         }
     }
 
-    /** gamefa's server under its first address, or the second when that doesn't answer. */
+    /** gamefa's server: the one in use, then the other addresses when it doesn't answer. */
     static func server(_ path: String, _ body: [String: Any]? = nil, timeout: TimeInterval = 15) async -> (Int, [String: Any]) {
         var last: (Int, [String: Any]) = (0, [:])
-        for base in [main, backup] {
+        for base in Server.order {
             last = body == nil ? await get(base + path, timeout: timeout) : await post(base + path, body!, timeout: timeout)
             if last.0 > 0 && last.0 != 502 && last.0 != 504 && last.0 < 520 { return last }
         }
+        Server.failed()
         return last
     }
 
@@ -97,6 +98,137 @@ enum Gamefa {
         if let m = j["message"] as? String, !m.isEmpty { return (nil, "", m) }
         if code == -1 { return (nil, "", "جواب سونی دیر آمد (اینترنت شما وصل است). یک دقیقه بعد دوباره «پیدا کردن حساب» را بزنید.") }
         return (nil, "", code == 0 ? failText(0) : "پیدا نشد (کد \(code)).")
+    }
+}
+
+// ------------------------------------------------------------------------------------- the two servers
+
+/**
+ * 1.0.2 (7), as the Android app's Gtr.kt (owner 2026-12-22: "two servers, the player can choose the server"): server 1 (Iran;
+ * two names, the second through the CDN) and server 2 (Turkey: the same translations and voices). [choice] says which goes
+ * first; the other one takes over by itself when it does not answer. «خودکار» measures both.
+ */
+enum Server {
+    static let turkey = "https://app2.diginoy.com"
+    static let choices = [("auto", "خودکار"), ("ir", "ایران"), ("tr", "ترکیه")]
+    private static let lock = NSLock()
+    private static var nowUrl = Gamefa.main
+    private static var lastLook = Date.distantPast
+    private static var times: [String: Int] = [:]
+    private static var going = false
+
+    static var choice: String {
+        let c = UserDefaults.standard.string(forKey: "server") ?? "auto"
+        return choices.contains { $0.0 == c } ? c : "auto"
+    }
+
+    /** the address to use now */
+    static var now: String { lock.lock(); defer { lock.unlock() }; return nowUrl }
+
+    static var order: [String] {
+        let n = now
+        return [n] + [Gamefa.main, Gamefa.backup, turkey].filter { $0 != n }
+    }
+
+    /** the server used now, for the player and for support */
+    static var nowText: String {
+        let n = now
+        lock.lock(); let t = times[n] ?? 0; lock.unlock()
+        return (n == turkey ? "ترکیه" : "ایران") + (t > 0 ? " (\(t) میلی‌ثانیه)" : "")
+    }
+
+    /**
+     * The address to use: [ms] = an address's ms, nothing for no answer. The first of the choice's order that answers;
+     * «خودکار»: server 2 only when it is clearly faster (a quarter and 20 ms), so it does not go back and forth.
+     */
+    static func pick(_ choice: String, now: String, ms: [String: Int]) -> String {
+        if choice != "auto" {
+            let o = choice == "tr" ? [turkey, Gamefa.main, Gamefa.backup] : [Gamefa.main, Gamefa.backup, turkey]
+            return o.first { ms[$0] != nil } ?? now
+        }
+        if let a = ms[Gamefa.main], let b = ms[turkey] {
+            return (now == turkey ? b <= a : b * 4 <= a * 3 && a - b >= 20) ? turkey : Gamefa.main
+        }
+        return ms[Gamefa.main] != nil ? Gamefa.main : ms[turkey] != nil ? turkey : ms[Gamefa.backup] != nil ? Gamefa.backup : now
+    }
+
+    /** ms of an answer over an open connection (any answer but a server's own 5xx), or nothing */
+    private static func measure(_ base: String) async -> Int? {
+        var best: Int?
+        for _ in 0..<3 {
+            let t0 = Date()
+            let (code, _) = await Gamefa.get(base + "/dl/min.json", timeout: 8)
+            if !(200...499).contains(code) { return nil }
+            let t = max(1, Int(Date().timeIntervalSince(t0) * 1000))
+            best = min(best ?? t, t)
+        }
+        return best
+    }
+
+    private static func begin(_ force: Bool) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if going || (!force && Date().timeIntervalSince(lastLook) < 60) { return false }
+        going = true
+        lastLook = Date()
+        return true
+    }
+
+    private static func end(_ ms: [String: Int]) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        going = false
+        times = ms
+        let n = pick(choice, now: nowUrl, ms: ms)
+        defer { nowUrl = n }
+        return n != nowUrl
+    }
+
+    /** Both servers looked at; the translations go on with the one picked. */
+    static func look(force: Bool = true) async {
+        guard begin(force) else { return }
+        async let a = measure(Gamefa.main)
+        async let b = measure(turkey)
+        var ms: [String: Int] = [:]
+        ms[Gamefa.main] = await a
+        ms[turkey] = await b
+        if ms[Gamefa.main] == nil { ms[Gamefa.backup] = await measure(Gamefa.backup) }
+        if end(ms) { await AppModel.shared.serverChanged() }
+    }
+
+    /** A request to gamefa's server failed: look again (at most once a minute). */
+    static func failed() { Task { await look(force: false) } }
+
+    static func choose(_ c: String) async {
+        UserDefaults.standard.set(c, forKey: "server")
+        await look()
+    }
+}
+
+/** «سرور ترجمه»: by itself, Iran or Turkey (in «بیشتر»). */
+struct ServerRow: View {
+    @Environment(\.kit) var k
+    @State private var choice = Server.choice
+    @State private var note = "الان: " + Server.nowText
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SettingRow(icon: "network", label: "سرور ترجمه") {
+                Select(options: Server.choices, value: choice) { c in
+                    guard !busy else { return }
+                    choice = c
+                    busy = true
+                    note = "در حال بررسی…"
+                    Task { @MainActor in
+                        await Server.choose(c)
+                        let other = (c == "tr") != (Server.now == Server.turkey) && c != "auto"
+                        note = "الان: " + Server.nowText + (other ? " · این سرور الان جواب نمی‌دهد؛ تا برگشتنش سرور دیگر استفاده می‌شود." : "")
+                        busy = false
+                    }
+                }
+                .frame(width: 150)
+            }
+            Muted(note, small: true)
+        }
     }
 }
 

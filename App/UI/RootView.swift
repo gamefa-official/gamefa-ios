@@ -187,6 +187,8 @@ struct MorePanel: View {
                         .accessibilityLabel(L("Preview"))
                 }
                 Line()
+                ServerRow()
+                Line()
                 SettingRow(icon: "info.circle", label: L("Version")) {
                     Text(RootView.versionLabel).font(k.font(k.base - 0.5)).foregroundColor(k.muted)
                         .environment(\.layoutDirection, .leftToRight)

@@ -122,14 +122,32 @@ final class AppModel: ObservableObject {
         Task { _ = await Gamefa.post(Gamefa.site + "/wp-json/gfapp/v1/logout", ["token": t]) }
     }
 
+    private var serverWatch = false
+
     private func applyMember() {
         for (k, v) in Gamefa.settings() { cfg.put(k, v) }
+        cfg.save(now: true)
+    }
+
+    /** The server in use changed (chosen by the player, or the other one didn't answer): the translations go to it. */
+    @MainActor
+    func serverChanged() {
+        cfg.put("libre_url", Server.now)
         cfg.save(now: true)
     }
 
     /** At the start: is the key still good (banned, or logged out on the site), and is there a newer version? */
     private func checkMember() {
         guard !Gamefa.demo else { return }
+        if !serverWatch {
+            serverWatch = true
+            Task {
+                while true {
+                    await Server.look()
+                    try? await Task.sleep(nanoseconds: 600_000_000_000)
+                }
+            }
+        }
         Task { @MainActor in
             if !Gamefa.token.isEmpty, await Gamefa.server("/me?p=ios&v=\(Gamefa.version)&d=\(Gamefa.device())&key=" + Gamefa.token).0 == 403 {
                 Gamefa.forget()

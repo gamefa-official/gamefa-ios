@@ -185,6 +185,22 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(c.str("profile"), mine)
     }
 
+    func testTheServerIsChosen() {
+        // (as the Android app's Gtr.pick: the player's choice first, the other one when it does not answer)
+        let ir = Gamefa.main, b = Gamefa.backup, tr = Server.turkey
+        XCTAssertEqual(Server.pick("ir", now: ir, ms: [ir: 90, tr: 10]), ir)
+        XCTAssertEqual(Server.pick("ir", now: ir, ms: [tr: 10]), tr)
+        XCTAssertEqual(Server.pick("ir", now: ir, ms: [b: 90, tr: 10]), b)
+        XCTAssertEqual(Server.pick("tr", now: ir, ms: [ir: 10, tr: 90]), tr)
+        XCTAssertEqual(Server.pick("tr", now: tr, ms: [ir: 10]), ir)
+        XCTAssertEqual(Server.pick("auto", now: ir, ms: [ir: 90, tr: 80]), ir)
+        XCTAssertEqual(Server.pick("auto", now: ir, ms: [ir: 90, tr: 40]), tr)
+        XCTAssertEqual(Server.pick("auto", now: tr, ms: [ir: 45, tr: 40]), tr)
+        XCTAssertEqual(Server.pick("auto", now: tr, ms: [ir: 30, tr: 40]), ir)
+        XCTAssertEqual(Server.pick("auto", now: tr, ms: [:]), tr)
+        XCTAssertEqual(Server.order.count, 3)
+    }
+
     func testFontsAreBundled() {
         // (the shared core's fonts, registered before the first screen)
         Fonts.register()

@@ -159,7 +159,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     }
 
     private func download(_ k: String, _ to: URL) async -> Bool {
-        for base in [Gamefa.main, Gamefa.backup] {
+        for base in Server.order {
             guard let u = URL(string: "\(base)/audio/\(k).m4a") else { return false }
             guard let (d, r) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 20)) else { continue }
             let code = (r as? HTTPURLResponse)?.statusCode ?? 0
