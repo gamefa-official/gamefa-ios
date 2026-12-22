@@ -278,7 +278,10 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async { [self] in
                 linesPending = false
                 lines = l
-                if state == .reading { Dub.shared.lines(l) }
+                if state == .reading {
+                    Dub.shared.game = cfg.profileGame()
+                    Dub.shared.lines(l)
+                }
             }
         }
     }

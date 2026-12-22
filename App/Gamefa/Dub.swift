@@ -36,6 +36,8 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     private(set) var lastError = ""
     private var named = 0
     private var plain = 0
+    /** the game being played: each has its own lines and voices on the server */
+    var game = "gta6"
 
     /** the game's lines come without their speakers' names (its Speaker Names is off): no voice can be chosen */
     var noNames: Bool { plain >= 15 && named * 10 < plain }
@@ -86,17 +88,20 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     private func add(_ en: String, _ fa: String) {
         let has = Dub.named(en) && !Dub.languageTag(en)
-        if has { named += 1 } else if en.split(separator: " ").count >= 3 { plain += 1 }
-        guard has, !Dub.locals(en) else { return }
+        // (the other games' lines without a speaker's name are said too, in one steady voice: gtr 0.56.0)
+        let other = game != "gta6"
+        if has { named += 1 } else if !other, en.split(separator: " ").count >= 3 { plain += 1 }
+        guard has || (other && !Dub.languageTag(en)), !Dub.locals(en) else { return }
         let now = Date()
         said.removeAll { now.timeIntervalSince($0.1) > 30 }
         if said.contains(where: { Dub.similar($0.0, en) }) { return }
         said.append((en, now))
-        let p = Pending(Dub.key(en), now)
+        let g = game
+        let p = Pending(Dub.key(en, g), now)
         queue.append(p)
         asked += 1
         Task { @MainActor in
-            let f = await self.fetch(p.key, en, fa)
+            let f = await self.fetch(p.key, en, fa, g)
             p.file = f
             p.failed = f == nil
             self.next()
@@ -141,11 +146,11 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     // ---- the voices: kept on the phone (the oldest go past 60 MB)
 
-    private func fetch(_ k: String, _ en: String, _ fa: String) async -> URL? {
+    private func fetch(_ k: String, _ en: String, _ fa: String, _ game: String) async -> URL? {
         let f = folder.appendingPathComponent(k + ".m4a")
         if FileManager.default.fileExists(atPath: f.path) { return f }
         if await download(k, f) { return f }
-        let (code, j) = await Gamefa.server("/dub", ["key": Gamefa.token, "en": en, "tr": fa], timeout: 60)
+        let (code, j) = await Gamefa.server("/dub", ["key": Gamefa.token, "en": en, "tr": fa, "game": game], timeout: 60)
         guard code == 200, j["ok"] as? Bool == true else {
             lastError = "dub \(code)"
             return nil
@@ -197,8 +202,8 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         return t.lowercased()
     }
 
-    static func key(_ en: String) -> String {
-        Insecure.SHA1.hash(data: Data("gta6|fa|\(norm(en))".utf8)).map { String(format: "%02x", $0) }.joined()
+    static func key(_ en: String, _ game: String = "gta6") -> String {
+        Insecure.SHA1.hash(data: Data("\(game)|fa|\(norm(en))".utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     static func named(_ en: String) -> Bool { en.range(of: "^.{1,46}?[A-Za-z]:\\s", options: .regularExpression) != nil }

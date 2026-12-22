@@ -833,6 +833,15 @@ impl Default for Profile {
 /// `Config::server_games`).
 pub const BUILTINS: [&str; 1] = ["gta6"];
 
+/// Gamefa's other games (owner 2026-12-21 in the test apps; 2026-12-22: "four games allowed, for the dub and the subtitles":
+/// in every app): built-in profiles of their own beside GTA VI's. gtr keeps each game's lines and voices apart.
+pub const MORE_GAMES: [&str; 3] = ["rdr2", "gowr", "re9"];
+
+/// The built-in profiles' ids this app has.
+pub fn builtin_ids() -> Vec<&'static str> {
+    BUILTINS.iter().chain(MORE_GAMES.iter()).copied().collect()
+}
+
 /// GTA VI's own text look: white, medium weight (the font sets it: not bold), a soft shadow, no
 /// outline — measured against the game's subtitles on gameplay frames.
 fn gta6_text() -> Style {
@@ -1014,7 +1023,53 @@ pub fn builtin_profile(id: &str) -> Option<Profile> {
             timing: Timing::default(),
             fx: Default::default(),
         }),
+        // Gamefa (owner 2026-12-21; see MORE_GAMES): Red Dead Redemption 2's subtitles alone, centred at the
+        // bottom (one or two lines, ~0.82-0.93 of the height; a mission's objective in the same place between lines), the
+        // Persian right above them. A first guess, to be set on the owner's frames.
+        id if MORE_GAMES.contains(&id) => Some(more_game_profile(id)),
         _ => None,
+    }
+}
+
+/// One of MORE_GAMES' profile: its subtitles alone; the three games show them in the same place, bottom centre.
+fn more_game_profile(id: &str) -> Profile {
+    let name = match id {
+        "gowr" => "God of War Ragnarök",
+        "re9" => "Resident Evil Requiem",
+        _ => "Red Dead Redemption 2",
+    };
+    {
+        Profile {
+            id: id.into(),
+            name: name.into(),
+            game: id.into(),
+            areas: vec![Area {
+                id: "subtitles".into(),
+                name: "Subtitles".into(),
+                centered_only: true,
+                x: 0.12,
+                y: 0.78,
+                w: 0.76,
+                h: 0.17,
+                placement: "custom".into(),
+                out_x: 0.10,
+                out_y: 0.60,
+                out_w: 0.80,
+                out_h: 0.18,
+                out_valign: "bottom".into(),
+                out_halign: "center".into(),
+                text_pos: "bottom-center".into(),
+                background: "none".into(),
+                font_family: "Noto Sans Arabic Medium".into(),
+                style: Some(gta6_bordered()),
+                font_scale: 1.04,
+                ..Area::default()
+            }],
+            style: Style::default(),
+            pages: ProfileOpts::default(),
+            timing: Timing::default(),
+            fx: Default::default(),
+        }
     }
 }
 
@@ -1151,7 +1206,7 @@ impl Default for Config {
             defaults_version: DEFAULTS_VERSION,
             defaults_moved: false,
             profiles: Vec::new(),
-            builtins: BUILTINS.iter().filter_map(|id| builtin_profile(id)).collect(),
+            builtins: builtin_ids().into_iter().filter_map(builtin_profile).collect(),
             // 0 here too: a settings file from before profiles has no such field and takes this
             // value, which is what tells `normalize` to move its setup into a profile
             profiles_version: 0,
@@ -1417,7 +1472,7 @@ impl Config {
 
     /// A built-in profile (the app's own, or a game the server added)?
     pub fn is_builtin(&self, id: &str) -> bool {
-        BUILTINS.contains(&id) || self.server_games.iter().any(|g| g == id)
+        builtin_ids().contains(&id) || self.server_games.iter().any(|g| g == id)
     }
 
     /// The game the profile in use is for ("gta6" | one the server added).
@@ -1511,7 +1566,7 @@ impl Config {
         self.normalize_stream();
         self.source_crop = self.source_crop.and_then(clean_crop);
         self.overlay_crop = self.overlay_crop.and_then(clean_crop);
-        for id in BUILTINS {
+        for id in builtin_ids() {
             if !self.builtins.iter().any(|p| p.id == id) {
                 self.builtins.push(builtin_profile(id).expect("built-in"));
             }
@@ -1980,7 +2035,8 @@ impl Config {
             let ok_id = !p.id.is_empty() && p.id.len() <= 16 && p.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
             // (from the server, not signed: within what the app uses, a short printable name)
             p.sanitize();
-            if !ok_id || BUILTINS.contains(&p.id.as_str()) || p.name.is_empty() {
+            // (Gamefa: its own games' profiles are never replaced by the list of the server the layouts come from)
+            if !ok_id || builtin_ids().contains(&p.id.as_str()) || p.name.is_empty() {
                 continue;
             }
             // a profile of the player's with that id (unlikely: theirs are "custom-…") gives way
@@ -2015,6 +2071,23 @@ impl Config {
 #[cfg(test)]
 mod profile_tests {
     use super::*;
+
+    /// Gamefa (owner 2026-12-22: "four games allowed"): RDR2, God of War Ragnarök and Resident Evil Requiem in every app, each
+    /// a built-in profile of its own (its subtitles, the Persian above them); GTA VI stays the one a new app starts with.
+    #[test]
+    fn four_games_in_every_app() {
+        let c = Config::default();
+        assert_eq!(builtin_ids(), ["gta6", "rdr2", "gowr", "re9"]);
+        assert_eq!(c.game(), "gta6");
+        for (id, name) in [("rdr2", "Red Dead Redemption 2"), ("gowr", "God of War Ragnarök"), ("re9", "Resident Evil Requiem")] {
+            let p = builtin_profile(id).unwrap();
+            assert_eq!((p.id.as_str(), p.game.as_str(), p.areas.len(), p.areas[0].id.as_str()), (id, id, 1, "subtitles"));
+            assert_eq!(p.name, name);
+            let a = &p.areas[0];
+            assert!(a.out_y + a.out_h <= a.y + 0.005, "the Persian above the English");
+            assert!(c.is_builtin(id) && c.builtins.iter().any(|p| p.id == id));
+        }
+    }
 
     #[test]
     fn the_message_bubble_switch_starts_as_the_phone_was() {
@@ -2199,14 +2272,14 @@ mod profile_tests {
         let mut c = Config::default();
         c.normalize();
         let list = serde_json::json!({"games": [{
-            "id": "rdr2", "name": "Red Dead\u{0007} <b>Redemption</b> 2",
+            "id": "eldenring", "name": "Red Dead\u{0007} <b>Redemption</b> 2",
             "style": {"text_color": "#fff\"><img src=x onerror=alert(1)>", "bg_color": "#112233", "font_family": "x';background:url(//e)", "font_size": 9999.0},
             "areas": [{"id": "phone texts", "x": 0.1}, {"id": "subtitles", "x": 5.0, "font_family": "Tajawal", "placement": "<script>"}, {"id": "subtitles", "x": 0.2}],
             "pages": {"title_font": "Lalezar", "more": {"camp": false, "Bad Key": true}},
             "timing": {"interval_ms": 1, "clear_after_ms": 999999}
         }]});
-        assert_eq!(c.apply_games(&list, 1), vec!["rdr2".to_string()]);
-        let p = c.builtins.iter().find(|p| p.id == "rdr2").unwrap();
+        assert_eq!(c.apply_games(&list, 1), vec!["eldenring".to_string()]);
+        let p = c.builtins.iter().find(|p| p.id == "eldenring").unwrap();
         assert_eq!(p.name, "Red Dead <b>Redemption</b> 2", "printable (the window escapes it), no control characters");
         assert_eq!(p.style.text_color, "#ffffff");
         assert_eq!(p.style.bg_color, "#112233");
@@ -2430,29 +2503,33 @@ mod profile_tests {
         let mut c = Config::default();
         c.normalize();
         let list = serde_json::json!({"games": [
-            {"id": "rdr2", "name": "Red Dead Redemption 2", "areas": [], "pages": {"more": {"camp": false}}},
+            {"id": "eldenring", "name": "Red Dead Redemption 2", "areas": [], "pages": {"more": {"camp": false}}},
             {"id": "gta6", "name": "Not this one"},
             {"id": "Bad Id", "name": "x"}
         ]});
-        assert_eq!(c.apply_games(&list, 3), vec!["rdr2".to_string()]);
-        assert!(c.is_builtin("rdr2") && !c.is_builtin("custom-1"));
+        assert_eq!(c.apply_games(&list, 3), vec!["eldenring".to_string()]);
+        assert!(c.is_builtin("eldenring") && !c.is_builtin("custom-1"));
         assert_eq!(c.builtins.iter().find(|p| p.id == "gta6").unwrap().name, "Grand Theft Auto VI");
         assert!(c.apply_games(&list, 3).is_empty(), "same version: nothing new");
-        c.profile = "rdr2".into();
+        c.profile = "eldenring".into();
         c.normalize();
-        assert_eq!((c.game().as_str(), c.areas.len(), c.profile_opts.more.get("camp")), ("rdr2", 0, Some(&false)));
+        assert_eq!((c.game().as_str(), c.areas.len(), c.profile_opts.more.get("camp")), ("eldenring", 0, Some(&false)));
         // kept across a save and a load
         let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         let mut back = back;
         back.normalize();
-        assert_eq!(back.profile, "rdr2");
+        assert_eq!(back.profile, "eldenring");
         // a copy of it is for that game
-        back.profiles.push(Profile { id: "custom-9".into(), name: "Mine".into(), game: "rdr2".into(), ..Profile::default() });
+        back.profiles.push(Profile { id: "custom-9".into(), name: "Mine".into(), game: "eldenring".into(), ..Profile::default() });
         back.normalize();
-        assert_eq!(back.profiles[0].game, "rdr2");
+        assert_eq!(back.profiles[0].game, "eldenring");
         // a newer list that drops it: the game stays
         assert!(back.apply_games(&serde_json::json!({"games": []}), 4).is_empty());
-        assert!(back.is_builtin("rdr2"));
+        assert!(back.is_builtin("eldenring"));
+        // (Gamefa: its own games stay its own)
+        let ours = serde_json::json!({"games": [{"id": "rdr2", "name": "Another", "areas": []}, {"id": "re9", "name": "Another", "areas": []}]});
+        assert!(back.apply_games(&ours, 9).is_empty());
+        assert_eq!(back.builtins.iter().find(|p| p.id == "rdr2").map(|p| (p.name.as_str(), p.areas.len())), Some(("Red Dead Redemption 2", 1)));
     }
 
     #[test]
@@ -2476,7 +2553,7 @@ mod profile_tests {
             "profile_opts":{"mission_failed":true,"pause_menu":false}}"#).unwrap();
         c.normalize();
         assert_eq!(c.profile, "gta6");
-        assert_eq!(c.builtins.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["gta6"]);
+        assert_eq!(c.builtins.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), builtin_ids());
         assert_eq!(c.profiles[0].game, "gta6");
         // a file from before profiles
         let mut old: Config = serde_json::from_str(r#"{"profile":"gta5","areas":[{"id":"subtitles","name":"Subtitles","y":0.5}]}"#).unwrap();

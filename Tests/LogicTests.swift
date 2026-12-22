@@ -193,6 +193,12 @@ final class LogicTests: XCTestCase {
         XCTAssertFalse(XboxPlayer.isBlack(d, 64, 36))
     }
 
+    /** each game its own lines and voices: the names of the files, as the server makes them */
+    func testAVoiceIsKeptForItsGame() {
+        XCTAssertEqual(Dub.key("Leon: Stay behind me."), "396c506fae77c5b87978fc0cde2b4a989fe439e3")
+        XCTAssertEqual(Dub.key("Leon: Stay behind me.", "re9"), "0e8494a64cb449e12e2c9a9f7d0064d78fa3691b")
+    }
+
     func testStreetVoicesAreNotDubbed() {
         for t in ["Local: Hey!", "Loca: Hey!", "Locak In Spanish: Hey!", "Tourtsts: Easy.", "Driver: Move!", "Vagrants: Hey!"] { XCTAssertTrue(Dub.locals(t), t) }
         for t in ["Lucia: Hey!", "Jason: the locals: no", "Taxi Driver: Hey!", "Cal: Hey!", "Lori: Hey!", "Hey there"] { XCTAssertFalse(Dub.locals(t), t) }

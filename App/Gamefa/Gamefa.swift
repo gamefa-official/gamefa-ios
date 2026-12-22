@@ -114,7 +114,7 @@ struct LoginView: View {
             VStack(spacing: 14) {
                 Image("Logo").resizable().frame(width: 104, height: 104).clipShape(RoundedRectangle(cornerRadius: 24)).padding(.top, 90)
                 Text("گیمفا").font(k.font(k.base + 14, .heavy)).foregroundColor(k.text)
-                Text("زیرنویس و دوبلهٔ فارسی GTA VI").font(k.font(k.base + 1, .bold)).foregroundColor(k.muted)
+                Text("زیرنویس و دوبلهٔ فارسی بازی‌ها").font(k.font(k.base + 1, .bold)).foregroundColor(k.muted)
                 KButton("ورود با حساب گیمفا", primary: true) {
                     error = ""
                     open = true
