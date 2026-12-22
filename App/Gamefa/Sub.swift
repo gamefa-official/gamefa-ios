@@ -170,6 +170,7 @@ struct SubPanel: View {
     @Environment(\.kit) var k
     @State private var answer: [String: Any]?
     @State private var plan = "m12"
+    @State private var payTo = 0
     @State private var receipt: UIImage?
     @State private var picked: PhotosPickerItem?
     @State private var note = ""
@@ -284,7 +285,7 @@ struct SubPanel: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
         }
-        LabelText("۲. مبلغ را کارت‌به‌کارت کنید" + (cards.count > 1 ? " (به هر کدام از این کارت‌ها که توانستید، فقط یکی):" : ":"))
+        LabelText("۲. مبلغ را کارت‌به‌کارت کنید" + (cards.count > 1 ? " (فقط به یکی از دو کارت؛ اگر یکی نشد، کارت دیگر را بزنید):" : ":"))
         if let p = chosen {
             Box {
                 Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
@@ -292,7 +293,23 @@ struct SubPanel: View {
                 KButton(copied == "amount" ? "کپی شد ✓" : "کپی مبلغ به ریال") { copy("amount", String(p.price * 10)) }.padding(.top, 6)
             }
         }
-        ForEach(cards) { c in
+        // (owner 2026-12-23: "the cards as two tabs, not both at once: card number 1 and card number 2")
+        let at = payTo < cards.count ? payTo : 0
+        if cards.count > 1 {
+            HStack(spacing: 8) {
+                ForEach(Array(cards.indices), id: \.self) { n in
+                    Button { payTo = n } label: {
+                        Text("کارت شمارهٔ \(Sub.money(n + 1))").font(k.font(k.base, .bold)).foregroundColor(k.text)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(n == at ? k.panel2 : k.panel))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(n == at ? k.accentUi : k.line, lineWidth: n == at ? 2 : 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(n == at ? .isSelected : [])
+                }
+            }
+        }
+        ForEach(cards.indices.contains(at) ? [cards[at]] : []) { c in
             Box {
                 Text(Sub.fours(c.id)).font(k.font(k.base + 5, .bold)).foregroundColor(k.text)
                     .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
