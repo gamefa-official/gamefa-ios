@@ -1,0 +1,358 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+/**
+ * 1.0.2 (owner 2026-12-23: "nobody may use it for free, all must buy a subscription"): may this member translate? The server's
+ * word (gtr 0.58.0 /sub), the same on every device of the member, kept here: with no answer the last one holds for some days,
+ * and a subscription ends by itself. While the owner's switch is not on, it is free for all. (As the Android app's Sub.kt.)
+ */
+enum Sub {
+    struct State: Codable, Equatable {
+        var free = true
+        var until: Double = 0
+        var trial: Double = 0
+        var waiting = false
+        var open = false
+        var days: Double = 14
+        var checked: Double = 0
+        /** the server has answered for this member since the login */
+        var said = false
+
+        /** nothing heard from the server for too long (or the clock put back) */
+        func stale(_ now: Double) -> Bool {
+            now - checked > (free ? 30 : min(max(days, 1), 60)) * 86400 || checked - now > 86400
+        }
+
+        func active(_ now: Double) -> Bool { !stale(now) && (free || until > now) }
+    }
+
+    /** The server's answer; nil when it said nothing about the subscription. */
+    static func of(_ code: Int, _ j: [String: Any], _ now: Double) -> State? {
+        func n(_ k: String) -> Double { (j[k] as? NSNumber)?.doubleValue ?? 0 }
+        if code == 200, j["ok"] as? Bool == true {
+            return State(free: !(j["required"] as? Bool ?? false), until: n("until"), trial: n("trial"), waiting: j["waiting"] as? Bool ?? false,
+                         open: true, days: j["offline_days"] == nil ? 14 : n("offline_days"), checked: now, said: true)
+        }
+        // (not open to this member yet: the translation is free for all)
+        if code == 404, !j.isEmpty { return State(checked: now, said: true) }
+        return nil
+    }
+
+    private static let d = UserDefaults.standard
+    private static var now: Double { Date().timeIntervalSince1970 }
+
+    static var state: State {
+        get {
+            if let t = d.data(forKey: "gamefa_sub"), let s = try? JSONDecoder().decode(State.self, from: t) { return s }
+            let s = State(checked: now) // (never answered: counted from now)
+            d.set(try? JSONEncoder().encode(s), forKey: "gamefa_sub")
+            return s
+        }
+        set { d.set(try? JSONEncoder().encode(newValue), forKey: "gamefa_sub") }
+    }
+
+    static func forget() { d.removeObject(forKey: "gamefa_sub") }
+
+    static var allowed: Bool { Gamefa.demo || state.active(now) }
+    static var said: Bool { Gamefa.demo || state.said }
+
+    /** Asks the server now: its answer (nil: none), kept. */
+    @discardableResult
+    static func ask(timeout: TimeInterval = 20) async -> (Int, [String: Any]) {
+        guard !Gamefa.token.isEmpty else { return (0, [:]) }
+        let key = Gamefa.token
+        let (code, j) = await Gamefa.server("/sub?key=" + key, timeout: timeout)
+        if key == Gamefa.token { heard(code, j) }
+        return (code, j)
+    }
+
+    static func heard(_ code: Int, _ j: [String: Any]) {
+        if let s = of(code, j, now) { state = s }
+    }
+
+    /** what a member who may not translate now is told */
+    static var message: String {
+        let s = state
+        if s.stale(now) { return "مدتی است برنامه به سرور گیمفا وصل نشده است؛ یک بار به اینترنت وصل شوید تا اشتراک شما بررسی شود." }
+        if s.waiting { return "مهلت موقت شما تمام شد و رسیدتان هنوز در انتظار تأیید گیمفاست. بعد از تأیید، ترجمه باز می‌شود." }
+        return "برای استفاده از زیرنویس و دوبلهٔ فارسی باید اشتراک بخرید. اگر با دستگاه دیگری خریده‌اید، این‌جا هم با همان حساب وارد شوید."
+    }
+
+    static var button: String { state.stale(now) || state.waiting ? "دیدن وضعیت" : "خرید اشتراک" }
+
+    /** for a support message */
+    static var line: String {
+        let s = state
+        return "free=\(s.free) active=\(s.active(now)) until=\(Int(s.until)) trial=\(Int(s.trial)) waiting=\(s.waiting) open=\(s.open) checked=\(Int(now - s.checked) / 60)min ago"
+    }
+
+    // ---- the numbers and days on the screen
+
+    static func fa(_ s: String) -> String { String(s.map { c in c.isASCII ? (c.wholeNumberValue.map { Array("۰۱۲۳۴۵۶۷۸۹")[$0] } ?? c) : c }) }
+
+    static func money(_ n: Int) -> String {
+        var s = String(n), out = ""
+        while s.count > 3 {
+            out = "٬" + s.suffix(3) + out
+            s.removeLast(3)
+        }
+        return fa(s + out)
+    }
+
+    static func day(_ t: Double, hour: Bool = false) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .persian)
+        f.locale = Locale(identifier: "fa_IR")
+        f.dateFormat = hour ? "H:mm (d MMMM)" : "d MMMM yyyy"
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+
+    /** a card's number in fours */
+    static func fours(_ s: String) -> String {
+        stride(from: 0, to: s.count, by: 4).map { i in
+            let a = s.index(s.startIndex, offsetBy: i), b = s.index(a, offsetBy: 4, limitedBy: s.endIndex) ?? s.endIndex
+            return String(s[a..<b])
+        }.joined(separator: " ")
+    }
+
+    // ---- the receipt
+
+    /** The receipt's picture sent in pieces (a piece lost on a weak connection goes again alone): its id, or why not. */
+    static func attach(_ data: Data, _ said: @escaping (Int) -> Void) async -> (id: String, error: String) {
+        let piece = 190 * 1024
+        var id = "", at = 0, tries = 0
+        while true {
+            said(at * 100 / max(1, data.count))
+            let base = tries % 2 == 0 ? Gamefa.main : Gamefa.backup
+            guard let u = URL(string: "\(base)/attach?key=\(Gamefa.token)&size=\(data.count)&at=\(at)" + (id.isEmpty ? "" : "&id=\(id)")) else { return ("", "عکس فرستاده نشد.") }
+            var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45)
+            r.httpMethod = "POST"
+            r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            r.httpBody = data.subdata(in: min(at, data.count)..<min(at + piece, data.count))
+            let (code, j) = await Gamefa.send(r)
+            if code == 200 || code == 409, let i = j["id"] as? String, let got = (j["got"] as? NSNumber)?.intValue {
+                if j["done"] as? Bool == true || (j["done"] as? NSNumber)?.intValue == 1 { return (i, "") }
+                if code == 200 { tries = 0 }
+                id = i
+                at = got
+                if code == 200 { continue }
+            } else if [403, 413, 415, 429, 507].contains(code), let e = j["error"] as? String {
+                return ("", e)
+            } else if code == 404 {
+                id = ""
+                at = 0
+            }
+            tries += 1
+            if tries > 6 { return ("", "عکس رسید فرستاده نشد؛ اینترنت را بررسی کنید و دوباره بزنید.") }
+            try? await Task.sleep(nanoseconds: UInt64(tries) * 1_000_000_000)
+        }
+    }
+}
+
+/** «اشتراک»: its state, the plans, the cards to pay to, the receipt. */
+struct SubPanel: View {
+    @EnvironmentObject var m: AppModel
+    @Environment(\.kit) var k
+    @State private var answer: [String: Any]?
+    @State private var plan = "m12"
+    @State private var receipt: UIImage?
+    @State private var picked: PhotosPickerItem?
+    @State private var note = ""
+    @State private var busy = false
+    @State private var copied = ""
+
+    private struct Plan: Identifiable { let id: String; let name: String; let price: Int }
+    private struct PayCard: Identifiable { let id: String; let bank: String; let owner: String }
+
+    private var plans: [Plan] {
+        (answer?["plans"] as? [[String: Any]] ?? []).compactMap { p in
+            guard let id = p["id"] as? String, let n = (p["price"] as? NSNumber)?.intValue else { return nil }
+            return Plan(id: id, name: p["name"] as? String ?? id, price: n)
+        }
+    }
+
+    private var cards: [PayCard] {
+        ((answer?["cards"] as? [[String: Any]]) ?? [answer?["card"] as? [String: Any]].compactMap { $0 }).compactMap { c in
+            guard let n = c["number"] as? String, !n.isEmpty else { return nil }
+            return PayCard(id: n, bank: c["bank"] as? String ?? "", owner: c["owner"] as? String ?? "")
+        }
+    }
+
+    private var chosen: Plan? { plans.first { $0.id == plan } ?? plans.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            status
+            if answer != nil, Sub.state.open, !Sub.state.waiting {
+                if cards.isEmpty { Muted("شمارهٔ کارت گیمفا هنوز ثبت نشده است.") } else { form }
+            }
+            if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
+            KButton(busy ? "در حال گرفتن…" : "تازه کردن") { Task { await load() } }.disabled(busy)
+            pays
+        }
+        .padding(.top, 8)
+        .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if !busy { Task { await load() } }
+        }
+        .onChange(of: picked) { item in
+            guard let item else { return }
+            Task { @MainActor in
+                if let d = try? await item.loadTransferable(type: Data.self), let i = UIImage(data: d) {
+                    receipt = i
+                    note = ""
+                } else {
+                    note = "این عکس باز نشد؛ از رسید اسکرین‌شات بگیرید و همان را انتخاب کنید."
+                }
+                picked = nil
+            }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        let s = Sub.state, now = Date().timeIntervalSince1970
+        Box {
+            if answer == nil && !s.said {
+                Muted(busy ? "در حال گرفتن…" : "وضعیت اشتراک هنوز گرفته نشده است.")
+            } else if s.until > now && s.trial == 0 {
+                H3("اشتراک شما فعال است ✓")
+                Muted("تا \(Sub.day(s.until)) (\(Sub.fa(String(Int((s.until - now) / 86400) + 1))) روز دیگر)، روی موبایل و کامپیوتر با همین حساب.")
+            } else if s.until > now {
+                H3("رسید شما رسید ✓")
+                Muted("تا ساعت \(Sub.day(s.trial, hour: true)) می‌توانید از همه چیز استفاده کنید تا گیمفا رسید را بررسی کند. بعد از تأیید، اشتراک خودش شروع می‌شود.")
+            } else if s.waiting {
+                H3("رسید شما در انتظار تأیید است")
+                Muted("بعد از تأیید گیمفا، ترجمه خودش باز می‌شود.")
+            } else if s.free {
+                H3("ترجمه فعلاً برای همه رایگان است 🎉")
+                Muted("ترجمه بعداً برای مشترک‌ها خواهد بود. تا آن موقع بدون اشتراک از همهٔ امکانات استفاده کنید.")
+            } else {
+                H3("اشتراک ندارید")
+                Muted("زیرنویس و دوبلهٔ فارسی با اشتراک باز می‌شود.")
+            }
+        }
+    }
+
+    private func copy(_ what: String, _ text: String) {
+        UIPasteboard.general.string = text
+        copied = what
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if copied == what { copied = "" } }
+    }
+
+    @ViewBuilder private var form: some View {
+        LabelText("۱. مدت اشتراک را انتخاب کنید" + (Sub.state.until > Date().timeIntervalSince1970 ? " (به پایان اشتراک فعلی اضافه می‌شود)" : "") + ":")
+        ForEach(plans) { p in
+            let on = p.id == chosen?.id
+            Button { if !busy { plan = p.id } } label: {
+                HStack {
+                    Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundColor(on ? k.accentUi : k.muted)
+                    Text(p.name).font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
+                    Spacer()
+                    Text(Sub.money(p.price) + " تومان").font(k.font(k.base)).foregroundColor(k.text)
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 14).fill(on ? k.panel2 : k.panel))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        }
+        LabelText("۲. مبلغ را کارت‌به‌کارت کنید" + (cards.count > 1 ? " (به هر کدام از این کارت‌ها که توانستید، فقط یکی):" : ":"))
+        if let p = chosen {
+            Box {
+                Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
+                Text("\(Sub.money(p.price * 10)) ریال").font(k.font(k.base)).foregroundColor(k.text).padding(.vertical, 4)
+                KButton(copied == "amount" ? "کپی شد ✓" : "کپی مبلغ به ریال") { copy("amount", String(p.price * 10)) }.padding(.top, 6)
+            }
+        }
+        ForEach(cards) { c in
+            Box {
+                Text(Sub.fours(c.id)).font(k.font(k.base + 5, .bold)).foregroundColor(k.text)
+                    .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text("بانک \(c.bank) · به نام \(c.owner)").font(k.font(k.base)).foregroundColor(k.text)
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+                KButton(copied == c.id ? "کپی شد ✓" : "کپی شمارهٔ کارت") { copy(c.id, c.id) }
+            }
+        }
+        LabelText("۳. عکس رسید:")
+        if let receipt {
+            Image(uiImage: receipt).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 180)
+                .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("عکس رسید")
+        }
+        PhotosPicker(selection: $picked, matching: .images) {
+            Text(receipt == nil ? "انتخاب عکس رسید" : "عوض کردن عکس").font(k.font(k.base, .bold)).foregroundColor(k.text)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 9).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line, lineWidth: 1))
+        }
+        .disabled(busy)
+        KButton("پرداخت کردم، ارسال رسید", primary: true) { send() }.disabled(busy)
+        Muted("اشتراک بعد از بررسی رسید شروع می‌شود.", small: true)
+    }
+
+    @ViewBuilder private var pays: some View {
+        let l = answer?["pays"] as? [[String: Any]] ?? []
+        if !l.isEmpty {
+            H3("پرداخت‌های من")
+            ForEach(Array(l.enumerated()), id: \.offset) { _, p in
+                let why = p["why"] as? String ?? ""
+                Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0)) · \(p["plan"] as? String ?? "") · \(Sub.money((p["price"] as? NSNumber)?.intValue ?? 0)) تومان · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
+            }
+        }
+    }
+
+    @MainActor private func load() async {
+        if busy { return }
+        busy = true
+        let (code, j) = await Sub.ask()
+        busy = false
+        if code == 200 || code == 404 {
+            answer = j
+            if note == Gamefa.failText(0) || note == Gamefa.failText(-1) { note = "" }
+        } else {
+            note = Gamefa.failText(code)
+        }
+    }
+
+    private func send() {
+        guard let p = chosen, !busy else { return }
+        guard let img = receipt, let data = img.receiptJpeg() else {
+            note = "عکس رسید را انتخاب کنید."
+            return
+        }
+        busy = true
+        note = ""
+        Task { @MainActor in
+            defer { busy = false }
+            let (id, err) = await Sub.attach(data) { n in DispatchQueue.main.async { if busy { m.savedLabel = "ارسال رسید: " + Sub.fa(String(n)) + "٪" } } }
+            m.savedLabel = ""
+            guard err.isEmpty else {
+                note = err
+                return
+            }
+            let (code, j) = await Gamefa.server("/sub", ["key": Gamefa.token, "plan": p.id, "attach": id, "v": Gamefa.version, "platform": "ios"], timeout: 40)
+            Sub.heard(code, j)
+            if code == 200, j["ok"] as? Bool == true {
+                answer = j
+                receipt = nil
+                note = "✓ رسید شما ثبت شد."
+            } else {
+                note = (j["error"] as? String).flatMap { $0.unicodeScalars.contains { $0.value > 0x600 } ? $0 : nil } ?? Gamefa.failText(code)
+            }
+        }
+    }
+}
+
+extension UIImage {
+    /** a receipt's picture small enough to send, still readable */
+    func receiptJpeg() -> Data? {
+        let most: CGFloat = 1800
+        let f = min(1, most / max(size.width, size.height, 1))
+        let to = CGSize(width: size.width * f, height: size.height * f)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: to, format: format).image { _ in draw(in: CGRect(origin: .zero, size: to)) }.jpegData(compressionQuality: 0.8)
+    }
+}

@@ -60,7 +60,7 @@ enum Gamefa {
         return await send(URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout))
     }
 
-    private static func send(_ r: URLRequest) async -> (Int, [String: Any]) {
+    static func send(_ r: URLRequest) async -> (Int, [String: Any]) {
         do {
             let (d, resp) = try await URLSession.shared.data(for: r)
             let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
@@ -157,7 +157,10 @@ struct SiteLogin: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(done) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let conf = WKWebViewConfiguration()
+        // (an iPad's web view calls itself a Mac: the site counts this login as the member's mobile, not as the computer)
+        conf.applicationNameForUserAgent = "GamefaApp/ios-" + Gamefa.version
+        let web = WKWebView(frame: .zero, configuration: conf)
         web.navigationDelegate = context.coordinator
         let c = context.coordinator
         if let u = URL(string: "\(Gamefa.site)/?gfapp_login=1&state=\(c.state)&port=\(Coordinator.port)") { web.load(URLRequest(url: u)) }

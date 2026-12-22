@@ -40,6 +40,9 @@ final class AppModel: ObservableObject {
     @Published var loaded = false
     /** a gamefa member is logged in (or this is the simulator's check) */
     @Published var member = Gamefa.demo || !Gamefa.token.isEmpty
+    /** translating was asked for without a subscription: the message that one is needed */
+    @Published var subNeeded = false
+    private var subAsking = false
     /** a newer version is on the site */
     @Published var newVersion = ""
     /** bumped when the settings change (the screens read them from cfg) */
@@ -103,6 +106,7 @@ final class AppModel: ObservableObject {
     /** Logged in on gamefa.com: the key kept, and the core told. */
     func loggedIn(token: String, name: String) {
         Gamefa.save(token: token, name: name)
+        Sub.forget()
         member = true
         applyMember()
         checkMember()
@@ -112,6 +116,7 @@ final class AppModel: ObservableObject {
         let t = Gamefa.token
         stop()
         Gamefa.forget()
+        Sub.forget()
         member = false
         applyMember()
         Task { _ = await Gamefa.post(Gamefa.site + "/wp-json/gfapp/v1/logout", ["token": t]) }
@@ -130,6 +135,7 @@ final class AppModel: ObservableObject {
                 Gamefa.forget()
                 member = false
             }
+            await Sub.ask()
             let (code, j) = await Gamefa.server("/dl/ios.json")
             if code == 200, let v = j["version"] as? String, v.compare(Gamefa.version, options: .numeric) == .orderedDescending { newVersion = v }
         }
@@ -233,7 +239,7 @@ final class AppModel: ObservableObject {
     }
 
     /** More's screens, with their names */
-    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی")]
+    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک")]
     static let screens: Set<String> = Set(["home", "source", "show", "more"] + moreScreens.map { $0.0 })
 
     /** to a screen: home, translator, source, show, more, or More's profile, areas, pages, snapshot */
@@ -338,6 +344,7 @@ final class AppModel: ObservableObject {
     private func everySecond() {
         ticks += 1
         if ticks % 3 == 0 { watchTvs() }
+        watchSub()
         // (Gamefa: once a minute while translating, the version and what the dub did)
         if ticks % 60 == 0 && state == .reading && !Gamefa.token.isEmpty {
             let b: [String: Any] = ["key": Gamefa.token, "platform": "ios", "v": Gamefa.version, "device": Gamefa.device(), "seconds": 60, "dub": Dub.shared.status]
@@ -391,6 +398,32 @@ final class AppModel: ObservableObject {
 
     /** Start translating from the console chosen in Source (the Xbox: the app's own stream, or Microsoft's player opens). */
     func start() {
+        // 1.0.2: no translation without a subscription, once the server asks for one. Known to be open it starts at once;
+        // closed, or never answered, the server is asked first (bought or approved a moment ago?)
+        if Sub.allowed && Sub.said { return startNow() }
+        if subAsking { return }
+        subAsking = true
+        Task { @MainActor in
+            await Sub.ask(timeout: 6)
+            subAsking = false
+            if Sub.allowed { startNow() } else { subNeeded = true }
+        }
+    }
+
+    /** While translating: a subscription that ended, or the owner's switch turned on, stops it. */
+    private func watchSub() {
+        guard state.running, !Gamefa.demo, ticks % 60 == 0 else { return }
+        if ticks % 300 != 0 && Sub.allowed { return }
+        Task { @MainActor in
+            await Sub.ask()
+            if !Sub.allowed && state.running {
+                stop()
+                subNeeded = true
+            }
+        }
+    }
+
+    private func startNow() {
         reconnect.reset()
         cancelWake()
         psWakeTried = false

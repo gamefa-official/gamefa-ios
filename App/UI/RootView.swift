@@ -43,6 +43,12 @@ struct RootView: View {
             }
         }
         .background(k.bg.ignoresSafeArea())
+        .alert("باید اشتراک بخرید", isPresented: $m.subNeeded) {
+            Button(Sub.button) { m.go("sub") }
+            Button("بعداً", role: .cancel) {}
+        } message: {
+            Text(Sub.message)
+        }
         .sheet(item: $m.xbox) { mode in
             XboxPlayerView(mode: mode).environmentObject(m).environment(\.kit, k)
         }
@@ -109,6 +115,7 @@ struct RootView: View {
                         switch m.tab {
                         case "guide": GuidePanel()
                         case "support": SupportPanel()
+                        case "sub": SubPanel()
                         case "show": ShowPanel()
                         case "more": MorePanel()
                         case "profile": ProfilePanel()
