@@ -286,4 +286,10 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(old.places[0].numbers[0].show, "6037 9912 3456 7893")
         XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
     }
+
+    /** 1.0.4: nine games to choose from, each with its own profile in the core; the version shown is the app's own */
+    func testNineGames() throws {
+        XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz"])
+        XCTAssertEqual(RootView.versionLabel, Gamefa.version)
+    }
 }

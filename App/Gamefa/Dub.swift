@@ -209,14 +209,19 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     private func fetch(_ k: String, _ en: String, _ fa: String, _ game: String, _ all: Bool) async -> URL? {
         let f = folder.appendingPathComponent(k + ".m4a")
         if FileManager.default.fileExists(atPath: f.path) { return f }
-        if await download(k, f) { return f }
-        var body: [String: Any] = ["key": Gamefa.token, "en": en, "tr": fa, "game": game]
+        // (1.0.4: a new line of the other games is on no address yet: the server has it or makes it, and sends it in its answer)
+        if game == "gta6", await download(k, f) { return f }
+        var body: [String: Any] = ["key": Gamefa.token, "en": en, "tr": fa, "game": game, "inline": 1]
         // (the street's people and the lines without a name have a voice only when asked for: gtr 0.63.0)
         if all { body["all"] = 1 }
         let (code, j) = await Gamefa.server("/dub", body, timeout: 60)
         guard code == 200, j["ok"] as? Bool == true else {
             lastError = "dub \(code)"
             return nil
+        }
+        if let a = j["a"] as? String, let d = Data(base64Encoded: a), d.count > 500, (try? d.write(to: f, options: .atomic)) != nil {
+            trim()
+            return f
         }
         return await download(j["k"] as? String ?? k, f) ? f : nil
     }

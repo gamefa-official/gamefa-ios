@@ -57,11 +57,8 @@ struct RootView: View {
         }
     }
 
-    /// "dev" for a development build, else "v" and the version (the TestFlight workflow sets the label)
-    static var versionLabel: String {
-        let label = Bundle.main.object(forInfoDictionaryKey: "VITVersionLabel") as? String ?? "dev"
-        return label.isEmpty || label == "dev" ? Gamefa.version : label
-    }
+    /// The app's own version (1.0.4: 1.0.3 still said 1.0.2, a second copy of the number that nobody had changed)
+    static var versionLabel: String { Gamefa.version }
 
     // ---- the floating bottom bar
 

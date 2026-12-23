@@ -368,7 +368,8 @@ final class AppModel: ObservableObject {
         watchSub()
         // (Gamefa: once a minute while translating, the version and what the dub did)
         if ticks % 60 == 0 && state == .reading && !Gamefa.token.isEmpty {
-            let b: [String: Any] = ["key": Gamefa.token, "platform": "ios", "v": Gamefa.version, "device": Gamefa.device(), "seconds": 60, "dub": Dub.shared.status]
+            let b: [String: Any] = ["key": Gamefa.token, "platform": "ios", "v": Gamefa.version, "device": Gamefa.device(), "seconds": 60, "dub": Dub.shared.status,
+                                    "game": Dub.shared.game]
             Task { _ = await Gamefa.server("/beat", b) }
         }
         if let r = reader, state == .reading {

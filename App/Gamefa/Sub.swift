@@ -407,7 +407,7 @@ struct SubPanel: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("کپی " + n.label)
-                        Text(n.show).font(k.font(k.base + 4, .bold)).foregroundColor(k.text)
+                        Text(n.show).font(k.font(n.show.count > 22 ? k.base - 1 : k.base + 4, .bold)).foregroundColor(k.text)
                             .environment(\.layoutDirection, .leftToRight)
                             .lineLimit(1).minimumScaleFactor(0.5)
                     }
