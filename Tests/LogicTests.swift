@@ -190,7 +190,15 @@ final class LogicTests: XCTestCase {
         let ir = Gamefa.main, b = Gamefa.backup, tr = Server.turkey
         XCTAssertEqual(Server.pick("ir", now: ir, ms: [ir: 90, tr: 10]), ir)
         XCTAssertEqual(Server.pick("ir", now: ir, ms: [tr: 10]), tr)
-        XCTAssertEqual(Server.pick("ir", now: ir, ms: [b: 90, tr: 10]), b)
+        XCTAssertEqual(Server.pick("ir", now: ir, ms: [b: 90, tr: 10]), tr)
+        // owner 2026-12-23: app2.gamefa.net when neither of the first two answers, the last app.gamefa.com
+        let net = Server.net
+        for c in ["ir", "tr", "auto"] {
+            XCTAssertEqual(Server.pick(c, now: ir, ms: [net: 80, b: 20]), net)
+            XCTAssertEqual(Server.pick(c, now: ir, ms: [b: 20]), b)
+            XCTAssertEqual(Server.pick(c, now: net, ms: [ir: 90, net: 20]), ir)
+            XCTAssertEqual(Server.pick(c, now: net, ms: [:]), net)
+        }
         XCTAssertEqual(Server.pick("tr", now: ir, ms: [ir: 10, tr: 90]), tr)
         XCTAssertEqual(Server.pick("tr", now: tr, ms: [ir: 10]), ir)
         XCTAssertEqual(Server.pick("auto", now: ir, ms: [ir: 90, tr: 80]), ir)
@@ -287,9 +295,9 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
     }
 
-    /** 1.0.4: nine games to choose from, each with its own profile in the core; the version shown is the app's own */
+    /** 1.0.4: eleven games to choose from, each with its own profile in the core; the version shown is the app's own */
     func testNineGames() throws {
-        XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz"])
+        XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6"])
         XCTAssertEqual(RootView.versionLabel, Gamefa.version)
     }
 }

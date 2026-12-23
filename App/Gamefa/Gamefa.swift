@@ -107,9 +107,13 @@ enum Gamefa {
  * 1.0.2 (7), as the Android app's Gtr.kt (owner 2026-12-22: "two servers, the player can choose the server"): server 1 (Iran;
  * two names, the second through the CDN) and server 2 (Turkey: the same translations and voices). [choice] says which goes
  * first; the other one takes over by itself when it does not answer. «خودکار» measures both.
+ * 1.0.5 (owner 2026-12-23): app.diginoy.com and app2.diginoy.com first, then app2.gamefa.net ([net]: server 2 under a name of
+ * another domain, for the day diginoy.com does not work), the last app.gamefa.com.
  */
 enum Server {
     static let turkey = "https://app2.diginoy.com"
+    static let net = "https://app2.gamefa.net"
+    private static let spare = [net, Gamefa.backup]
     static let choices = [("auto", "خودکار"), ("ir", "ایران"), ("tr", "ترکیه")]
     private static let lock = NSLock()
     private static var nowUrl = Gamefa.main
@@ -127,14 +131,14 @@ enum Server {
 
     static var order: [String] {
         let n = now
-        return [n] + [Gamefa.main, Gamefa.backup, turkey].filter { $0 != n }
+        return [n] + ([Gamefa.main, turkey] + spare).filter { $0 != n }
     }
 
     /** the server used now, for the player and for support */
     static var nowText: String {
         let n = now
         lock.lock(); let t = times[n] ?? 0; lock.unlock()
-        return (n == turkey ? "ترکیه" : "ایران") + (t > 0 ? " (\(t) میلی‌ثانیه)" : "")
+        return (n == turkey || n == net ? "ترکیه" : "ایران") + (t > 0 ? " (\(t) میلی‌ثانیه)" : "")
     }
 
     /**
@@ -143,13 +147,13 @@ enum Server {
      */
     static func pick(_ choice: String, now: String, ms: [String: Int]) -> String {
         if choice != "auto" {
-            let o = choice == "tr" ? [turkey, Gamefa.main, Gamefa.backup] : [Gamefa.main, Gamefa.backup, turkey]
+            let o = (choice == "tr" ? [turkey, Gamefa.main] : [Gamefa.main, turkey]) + spare
             return o.first { ms[$0] != nil } ?? now
         }
         if let a = ms[Gamefa.main], let b = ms[turkey] {
             return (now == turkey ? b <= a : b * 4 <= a * 3 && a - b >= 20) ? turkey : Gamefa.main
         }
-        return ms[Gamefa.main] != nil ? Gamefa.main : ms[turkey] != nil ? turkey : ms[Gamefa.backup] != nil ? Gamefa.backup : now
+        return ms[Gamefa.main] != nil ? Gamefa.main : ms[turkey] != nil ? turkey : spare.first { ms[$0] != nil } ?? now
     }
 
     /** ms of an answer over an open connection (any answer but a server's own 5xx), or nothing */
@@ -190,7 +194,12 @@ enum Server {
         var ms: [String: Int] = [:]
         ms[Gamefa.main] = await a
         ms[turkey] = await b
-        if ms[Gamefa.main] == nil { ms[Gamefa.backup] = await measure(Gamefa.backup) }
+        if ms.isEmpty {
+            for s in spare {
+                ms[s] = await measure(s)
+                if ms[s] != nil { break }
+            }
+        }
         if end(ms) { await AppModel.shared.serverChanged() }
     }
 
