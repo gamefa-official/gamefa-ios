@@ -137,25 +137,11 @@ struct PlayPanel: View {
     private var games: some View {
         let now = m.cfg.activeProfile().map { Cfg.s($0, "game") } ?? "gta6"
         let list = m.cfg.builtins().filter { Cfg.games.contains(Cfg.s($0, "game")) }.map { (Cfg.s($0, "game"), Cfg.s($0, "name")) }
+        // (1.0.4, owner 2026-12-23: "a drop-down, not so crowded")
         return VStack(alignment: .leading, spacing: 8) {
             Text("بازی شما").font(k.font(k.base, .bold)).foregroundColor(k.text)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(list, id: \.0) { g in
-                    let on = g.0 == now
-                    Button { m.cfg.playGame(g.0) } label: {
-                        Text((on ? "✓ " : "") + g.1).font(k.font(k.base - 2, .bold)).foregroundColor(on ? k.text : k.muted)
-                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-                            .environment(\.layoutDirection, .leftToRight)
-                            .padding(.horizontal, 6)
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                            .background(RoundedRectangle(cornerRadius: 11).fill(on ? k.accentSoft : k.panel2))
-                            .overlay(RoundedRectangle(cornerRadius: 11).stroke(on ? k.accentUi : k.line, lineWidth: on ? 1.5 : 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("game-" + g.0)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
+            Select(options: list, value: now) { m.cfg.playGame($0) }
+                .accessibilityIdentifier("games")
         }
         .padding(.top, 14)
     }
