@@ -159,6 +159,28 @@ struct GuidePanel: View {
     }
 }
 
+/** (owner 2026-12-23) the dub of the street's people, the lines without a name and the texts: for whoever turns them on */
+struct DubMoreRows: View {
+    @Environment(\.kit) var k
+    @State private var on: [Dub.Kind: Bool] = [.street: Dub.Kind.street.isOn, .plain: Dub.Kind.plain.isOn, .texts: Dub.Kind.texts.isOn]
+
+    private func row(_ kind: Dub.Kind, _ name: String, _ about: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(name, isOn: Binding(get: { on[kind] ?? false }, set: { on[kind] = $0; kind.isOn = $0 })).tint(k.accentUi).font(k.font(k.base - 0.5))
+            Text(about).font(k.font(k.base - 2)).foregroundColor(k.muted)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("دوبلهٔ بیشتر (سلیقه‌ای)؛ پیش‌فرض فقط شخصیت‌های داستان").font(k.font(k.base - 1.5)).foregroundColor(k.muted)
+            row(.street, "مردم خیابان", "محلی‌ها، توریست‌ها، راننده‌ها و بی‌خانمان‌ها، با چند صدای مختلف. بازی نمی‌گوید گوینده زن است یا مرد، پس صدا گاهی با او جور نیست.")
+            row(.plain, "جمله‌های بدون نام گوینده", "با یک صدای ثابت؛ اگر سرور گوینده را بشناسد، با صدای خودش.")
+            row(.texts, "پیامک‌ها، هدف مأموریت و راهنمای بازی", "فقط آن‌هایی که ترجمه‌شان روشن است خوانده می‌شوند.")
+        }.padding(.vertical, 6)
+    }
+}
+
 /** More's rows of Gamefa's own: the account, the dub, the guide, support, the newest version, the licences. */
 struct GamefaRows: View {
     @EnvironmentObject var m: AppModel
@@ -172,6 +194,7 @@ struct GamefaRows: View {
             SettingRow(icon: "waveform", label: "دوبلهٔ فارسی") {
                 Toggle("", isOn: Binding(get: { dub }, set: { dub = $0; Dub.on = $0 })).labelsHidden().tint(k.accentUi).accessibilityLabel("دوبلهٔ فارسی")
             }
+            if dub { DubMoreRows() }
             Line()
             SettingRow(icon: "star", label: "اشتراک", action: { m.go("sub") }) { Chevron() }
             Line()

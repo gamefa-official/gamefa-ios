@@ -18,16 +18,50 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    // ---- (owner 2026-12-23) what is said besides the story's characters, each under its own switch, all off until the
+    // player turns them on (the Android app's DubMore); the story comes first: these wait for it
+
+    enum Kind: String, CaseIterable {
+        case story, street, plain, texts
+        var isOn: Bool {
+            get { self == .story || UserDefaults.standard.bool(forKey: "gamefa_dub_" + rawValue) }
+            nonmutating set { UserDefaults.standard.set(newValue, forKey: "gamefa_dub_" + rawValue) }
+        }
+        /** how long after its line a voice is still said, seconds */
+        var late: TimeInterval { self == .story ? 15 : self == .texts ? 20 : 8 }
+        /** how long the same line is not said again (a goal stays on the screen for minutes) */
+        var again: TimeInterval { self == .texts ? 900 : 30 }
+        /** may it join the queue? the story's always; the others not while a line of the story waits */
+        func joins(_ waiting: [Kind]) -> Bool {
+            self == .story || (self == .texts ? waiting.isEmpty : waiting.count < 2 && !waiting.contains(.story))
+        }
+    }
+
+    static let textAreas: Set<String> = ["phone", "instructions", "mission_card", "help"]
+
+    /** What a line is, or nil: never said (a card, a notice). */
+    static func kind(_ area: String, _ en: String, _ game: String) -> Kind? {
+        if textAreas.contains(area) { return .texts }
+        if area != "subtitles" { return nil }
+        if locals(en) { return .street }
+        return game == "gta6" && (!named(en) || languageTag(en)) ? .plain : .story
+    }
+
     private final class Pending {
         let key: String
         let at: Date
+        let kind: Kind
         var file: URL?
         var failed = false
-        init(_ k: String, _ a: Date) { key = k; at = a }
+        init(_ k: String, _ a: Date, _ t: Kind) { key = k; at = a; kind = t }
     }
 
     private var queue: [Pending] = []
     private var said: [(String, Date)] = []
+    private var saidTexts: [(String, Date)] = []
+    private var saidPlain: [(String, Date)] = []
+    private var playingKind = Kind.story
+    private(set) var extra = 0
     private var lastId: UInt64?
     private var player: AVAudioPlayer?
     private var playingAt = Date()
@@ -42,7 +76,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     /** the game's lines come without their speakers' names (its Speaker Names is off): no voice can be chosen */
     var noNames: Bool { plain >= 15 && named * 10 < plain }
 
-    var status: String { "on=\(Dub.on) named=\(named) plain=\(plain) asked=\(asked) played=\(played) waiting=\(queue.count) err=\(lastError)" }
+    var status: String { "on=\(Dub.on) named=\(named) plain=\(plain) asked=\(asked) played=\(played) extra=\(extra) waiting=\(queue.count) err=\(lastError)" }
 
     private let folder: URL = {
         let f = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("voices", isDirectory: true)
@@ -72,7 +106,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
                 continue
             }
             lastId = l.id
-            if l.area == "subtitles" { each(l) }
+            if l.area == "subtitles" || (Dub.textAreas.contains(l.area) && Kind.texts.isOn) { each(l) }
         }
     }
 
@@ -80,28 +114,53 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         let en = l.en.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let fa = l.text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if en.count > 1 && en.count == fa.count {
-            for i in en.indices { add(en[i], fa[i]) }
+            for i in en.indices { add(en[i], fa[i], l.area) }
         } else {
-            add(l.en, l.text)
+            add(l.en, l.text, l.area)
         }
     }
 
-    private func add(_ en: String, _ fa: String) {
+    private func add(_ en: String, _ fa: String, _ area: String) {
+        guard let kind = Dub.kind(area, en, game) else { return }
+        if kind == .texts {
+            say(en, fa, kind)
+            return
+        }
         let has = Dub.named(en) && !Dub.languageTag(en)
         // (the other games' lines without a speaker's name are said too, in one steady voice: gtr 0.56.0)
         let other = game != "gta6"
         if has { named += 1 } else if !other, en.split(separator: " ").count >= 3 { plain += 1 }
-        guard has || (other && !Dub.languageTag(en)), !Dub.locals(en) else { return }
+        // (another game's language tag alone is no line)
+        guard kind != .story || has || (other && !Dub.languageTag(en)), kind.isOn else { return }
+        say(en, fa, kind)
+    }
+
+    private func say(_ en: String, _ fa: String, _ kind: Kind) {
         let now = Date()
-        said.removeAll { now.timeIntervalSince($0.1) > 30 }
-        if said.contains(where: { Dub.similar($0.0, en) }) { return }
-        said.append((en, now))
+        said.removeAll { now.timeIntervalSince($0.1) > Kind.story.again }
+        saidTexts.removeAll { now.timeIntervalSince($0.1) > Kind.texts.again }
+        if (kind == .texts ? saidTexts : said).contains(where: { Dub.similar($0.0, en) }) { return }
+        // (a line whose name was read late, or lost, is not said twice)
+        saidPlain.removeAll { now.timeIntervalSince($0.1) > Kind.plain.again }
+        if kind == .story, saidPlain.contains(where: { Dub.same($0.0, en) }) { return }
+        if kind == .plain, said.contains(where: { Dub.same(en, $0.0) }) { return }
+        guard kind.joins(queue.map { $0.kind }) else { return }
+        if kind == .plain { saidPlain.append((en, now)) }
+        if kind == .texts { saidTexts.append((en, now)) } else { said.append((en, now)) }
+        if kind == .story {
+            // (the street's and the texts still waiting give way, a text being read stops)
+            queue.removeAll { $0.kind != .story }
+            if playingKind == .texts, player != nil {
+                player?.stop()
+                player = nil
+            }
+        } else { extra += 1 }
         let g = game
-        let p = Pending(Dub.key(en, g), now)
+        let p = Pending(Dub.key(en, g), now, kind)
         queue.append(p)
         asked += 1
         Task { @MainActor in
-            let f = await self.fetch(p.key, en, fa, g)
+            let f = await self.fetch(p.key, en, fa, g, kind != .story)
             p.file = f
             p.failed = f == nil
             self.next()
@@ -111,7 +170,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     private func next() {
         while player == nil, let p = queue.first {
             // (far behind: the oldest are not said at all)
-            if p.failed || queue.count > 3 || Date().timeIntervalSince(p.at) > 15 {
+            if p.failed || queue.count > 3 || Date().timeIntervalSince(p.at) > p.kind.late {
                 queue.removeFirst()
                 continue
             }
@@ -125,10 +184,11 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
                 a.delegate = self
                 a.enableRate = true
                 let behind = Date().timeIntervalSince(p.at)
-                a.rate = Float(min(1.7, max(1 + 0.15 * Double(queue.count), behind > 8 ? 1.7 : behind > 5 ? 1.5 : behind > 3 ? 1.3 : 1)))
+                a.rate = p.kind == .texts ? 1 : Float(min(1.7, max(1 + 0.15 * Double(queue.count), behind > 8 ? 1.7 : behind > 5 ? 1.5 : behind > 3 ? 1.3 : 1)))
                 a.volume = 1
                 guard a.play() else { lastError = "play"; continue }
                 player = a
+                playingKind = p.kind
                 played += 1
             } catch {
                 lastError = "\(error)".prefix(80).description
@@ -146,11 +206,14 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     // ---- the voices: kept on the phone (the oldest go past 60 MB)
 
-    private func fetch(_ k: String, _ en: String, _ fa: String, _ game: String) async -> URL? {
+    private func fetch(_ k: String, _ en: String, _ fa: String, _ game: String, _ all: Bool) async -> URL? {
         let f = folder.appendingPathComponent(k + ".m4a")
         if FileManager.default.fileExists(atPath: f.path) { return f }
         if await download(k, f) { return f }
-        let (code, j) = await Gamefa.server("/dub", ["key": Gamefa.token, "en": en, "tr": fa, "game": game], timeout: 60)
+        var body: [String: Any] = ["key": Gamefa.token, "en": en, "tr": fa, "game": game]
+        // (the street's people and the lines without a name have a voice only when asked for: gtr 0.63.0)
+        if all { body["all"] = 1 }
+        let (code, j) = await Gamefa.server("/dub", body, timeout: 60)
         guard code == 200, j["ok"] as? Bool == true else {
             lastError = "dub \(code)"
             return nil
@@ -245,6 +308,13 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
             row = cur
         }
         return row[b.count]
+    }
+
+    /** `plain`, a line without a name, is what `named` says; a short "Okay." may be anyone's */
+    static func same(_ plain: String, _ named: String) -> Bool {
+        guard plain.filter({ $0.isLetter }).count >= 10, let r = String(named.prefix(48)).range(of: ":\\s", options: .regularExpression) else { return false }
+        let head = String(named.prefix(48))
+        return similar(plain, String(named.dropFirst(head.distance(from: head.startIndex, to: r.upperBound))))
     }
 
     /** the same line read again, perhaps a letter or two different */

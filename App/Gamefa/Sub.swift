@@ -268,6 +268,9 @@ struct SubPanel: View {
     }
 
     @ViewBuilder private var form: some View {
+        // (owner 2026-12-23: "write in red: send the receipt's picture right here, so the subscription is activated")
+        Text("لطفاً عکس رسید واریزی را در همین قسمت ارسال کنید تا اشتراک شما فعال شود.")
+            .font(k.font(k.base, .bold)).foregroundColor(k.err).fixedSize(horizontal: false, vertical: true)
         LabelText("۱. مدت اشتراک را انتخاب کنید:")
         ForEach(plans) { p in
             let on = p.id == chosen?.id

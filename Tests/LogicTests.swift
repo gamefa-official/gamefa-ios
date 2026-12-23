@@ -237,6 +237,25 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Dub.key("Leon: Stay behind me.", "re9"), "0e8494a64cb449e12e2c9a9f7d0064d78fa3691b")
     }
 
+    /** F208 (owner 2026-12-23): the dub of everything, only for whoever turns it on; the story first */
+    func testMoreDubIsAChoice() {
+        XCTAssertEqual(Dub.kind("subtitles", "Jason: Okay.", "gta6"), .story)
+        XCTAssertEqual(Dub.kind("subtitles", "Locals: Okay.", "gta6"), .street)
+        XCTAssertEqual(Dub.kind("subtitles", "Okay then.", "gta6"), .plain)
+        XCTAssertEqual(Dub.kind("subtitles", "Okay then.", "re9"), .story)
+        XCTAssertEqual(Dub.kind("phone", "Call me.", "gta6"), .texts)
+        XCTAssertNil(Dub.kind("notices", "New message", "gta6"))
+        for x in [Dub.Kind.street, .plain, .texts] {
+            UserDefaults.standard.removeObject(forKey: "gamefa_dub_" + x.rawValue)
+            XCTAssertFalse(x.isOn, x.rawValue)
+        }
+        XCTAssertTrue(Dub.Kind.story.isOn)
+        XCTAssertFalse(Dub.Kind.street.joins([.story]))
+        XCTAssertTrue(Dub.Kind.story.joins([.street, .street]))
+        XCTAssertTrue(Dub.same("Get in the car right now.", "Jason: Get in the car right now!"))
+        XCTAssertFalse(Dub.same("Okay.", "Jason: Okay."))
+    }
+
     func testStreetVoicesAreNotDubbed() {
         for t in ["Local: Hey!", "Loca: Hey!", "Locak In Spanish: Hey!", "Tourtsts: Easy.", "Driver: Move!", "Vagrants: Hey!"] { XCTAssertTrue(Dub.locals(t), t) }
         for t in ["Lucia: Hey!", "Jason: the locals: no", "Taxi Driver: Hey!", "Cal: Hey!", "Lori: Hey!", "Hey there"] { XCTAssertFalse(Dub.locals(t), t) }
