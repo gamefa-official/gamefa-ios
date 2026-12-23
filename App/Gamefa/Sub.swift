@@ -62,7 +62,7 @@ enum Sub {
     static func ask(timeout: TimeInterval = 20, shop: Bool = false) async -> (Int, [String: Any]) {
         guard !Gamefa.token.isEmpty else { return (0, [:]) }
         let key = Gamefa.token
-        let (code, j) = await Gamefa.server("/sub?key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
+        let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
         if key == Gamefa.token { heard(code, j) }
         return (code, j)
     }
@@ -121,6 +121,24 @@ enum Sub {
         l.append(("باقی‌مانده", fa(String(max(1, Int(((until - now) / 86400).rounded(.up))))) + " روز"))
         return l
     }
+
+    /** A newcomer's free hours (gtr 0.61.0), what the page says of them; nil: none. (As Android's SubShop.newcomer.) */
+    static func newcomer(_ j: [String: Any], _ now: Double, _ at: (Double) -> String = { day($0, hour: true) }) -> String? {
+        guard let n = j["newcomer"] as? [String: Any], let until = (n["until"] as? NSNumber)?.doubleValue, until > now else { return nil }
+        if let start = (n["start"] as? NSNumber)?.doubleValue, start > 0 {
+            return "آزمایش رایگان شما تا ساعت \(at(until)) باز است ✓ زیرنویس و دوبله کار می‌کند. برای بعد از آن، همین‌جا اشتراک بخرید."
+        }
+        return fa(String(max(1, Int(((until - now) / 3600).rounded())))) + " ساعت آزمایش رایگان دارید ✓ زمانش از اولین ترجمه شروع می‌شود، نه از حالا. برای بعد از آن، همین‌جا اشتراک بخرید."
+    }
+
+    /** gamefa's Telegram for questions about the subscription (the owner writes it in the panel); nil: none */
+    static func telegram(_ j: [String: Any]) -> URL? {
+        guard let s = (j["support"] as? [String: Any])?["url"] as? String, s.range(of: "^https://t\\.me/[A-Za-z0-9_]{4,40}$", options: .regularExpression) != nil else { return nil }
+        return URL(string: s)
+    }
+
+    /** a subscription that runs (not free for all, nor the hours of a receipt or a newcomer): the crown beside the name */
+    static var member: Bool { state.trial == 0 && state.until > now }
 
     /** a card's number in fours */
     static func fours(_ s: String) -> String {
@@ -210,6 +228,7 @@ struct PayTo {
 struct SubPanel: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.kit) var k
+    @Environment(\.openURL) var openURL
     @State private var answer: [String: Any]?
     @State private var plan = "m12"
     @State private var payTo = 0
@@ -239,7 +258,7 @@ struct SubPanel: View {
     }
 
     /** a subscription approved and not ended (not the hours a waiting receipt gives) */
-    private var running: Bool { Sub.state.trial == 0 && Sub.state.until > Date().timeIntervalSince1970 }
+    private var running: Bool { Sub.member }
 
     private var chosen: Plan? { plans.first { $0.id == plan } ?? plans.first }
 
@@ -251,6 +270,7 @@ struct SubPanel: View {
                 if to.places.isEmpty { Muted("جای واریز گیمفا هنوز ثبت نشده است.") } else { form }
             }
             if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
+            if let u = Sub.telegram(answer ?? [:]) { KButton("پشتیبانی تلگرامی (فقط اشتراک)") { openURL(u) } }
             KButton(busy ? "در حال گرفتن…" : "تازه کردن") { Task { await load() } }.disabled(busy)
             if !running { pays }
         }
@@ -289,6 +309,11 @@ struct SubPanel: View {
                     .padding(.vertical, 4)
                 }
                 Muted("با همین حساب روی یک موبایل و یک کامپیوتر کار می‌کند. بعد از پایان اشتراک، خرید دوباره همین‌جا باز می‌شود.", small: true)
+            } else if s.until > now, let free = Sub.newcomer(answer ?? [:], now) {
+                Text(free).font(k.font(k.base, .bold)).foregroundColor(k.ok).fixedSize(horizontal: false, vertical: true)
+            } else if s.until > now && !s.waiting {
+                H3("ترجمه برای شما باز است ✓")
+                Muted("برای دیدن مهلت، «تازه کردن» را بزنید.")
             } else if s.until > now {
                 H3("رسید شما رسید ✓")
                 Muted("تا ساعت \(Sub.day(s.trial, hour: true)) می‌توانید از همه چیز استفاده کنید تا گیمفا رسید را بررسی کند. بعد از تأیید، اشتراک خودش شروع می‌شود.")
@@ -474,7 +499,7 @@ struct SubPanel: View {
                 note = err
                 return
             }
-            let (code, j) = await Gamefa.server("/sub", ["key": Gamefa.token, "plan": p.id, "attach": id, "way": sent, "v": Gamefa.version, "platform": "ios"], timeout: 40)
+            let (code, j) = await Gamefa.server("/sub?tg=1&nc=1", ["key": Gamefa.token, "plan": p.id, "attach": id, "way": sent, "v": Gamefa.version, "platform": "ios"], timeout: 40)
             Sub.heard(code, j)
             if code == 200, j["ok"] as? Bool == true {
                 answer = j

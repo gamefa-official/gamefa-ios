@@ -261,6 +261,18 @@ final class LogicTests: XCTestCase {
         for t in ["Lucia: Hey!", "Jason: the locals: no", "Taxi Driver: Hey!", "Cal: Hey!", "Lori: Hey!", "Hey there"] { XCTAssertFalse(Dub.locals(t), t) }
     }
 
+    /** 1.0.3: a newcomer's free hours, and the subscription's own Telegram (only a Telegram link is opened) */
+    func testNewcomerAndTelegram() {
+        let at: (Double) -> String = { _ in "X" }
+        XCTAssertNil(Sub.newcomer(["ok": true], 1000, at))
+        XCTAssertNil(Sub.newcomer(["newcomer": ["until": 900, "start": 0]], 1000, at))
+        XCTAssertTrue(Sub.newcomer(["newcomer": ["until": 1000 + 43200, "start": 0]], 1000, at)!.hasPrefix("۱۲ ساعت آزمایش رایگان"))
+        XCTAssertTrue(Sub.newcomer(["newcomer": ["until": 5000, "start": 900]], 1000, at)!.contains("تا ساعت X باز است"))
+        XCTAssertEqual(Sub.telegram(["support": ["url": "https://t.me/some_id"]])?.absoluteString, "https://t.me/some_id")
+        XCTAssertNil(Sub.telegram(["support": ["url": "https://example.com/some_id"]]))
+        XCTAssertNil(Sub.telegram([:]))
+    }
+
     /** the places to pay to with the owner's titles, every number with its own copy; a server before it: the cards */
     func testPlacesToPayTo() {
         let p = PayTo(["pay": ["how": "a", "ask": "b", "ways": [["id": "number", "name": "x"], ["id": "sheba", "name": "y", "note": "z"]],

@@ -205,7 +205,17 @@ struct GamefaRows: View {
             SettingRow(icon: "paperplane", label: "گروه تلگرامی برنامه", action: { if let u = URL(string: Gamefa.telegram) { openURL(u) } }) { Chevron() }
             Line()
             SettingRow(icon: "person.crop.circle", label: Gamefa.name.isEmpty ? "حساب گیمفا" : Gamefa.name, action: { askOut = true }) {
-                Text("خروج").font(k.font(k.base - 0.5)).foregroundColor(k.err)
+                HStack(spacing: 10) {
+                    // (owner 2026-12-23: the words «مشترک گیمفا» with a crown for a member with a subscription, as on the site)
+                    if Sub.member {
+                        HStack(spacing: 4) {
+                            Image(systemName: "crown.fill").font(.system(size: 12)).accessibilityHidden(true)
+                            Text("مشترک گیمفا").font(k.font(k.base - 2, .bold)).lineLimit(1)
+                        }
+                        .foregroundColor(Color(red: 0.79, green: 0.56, blue: 0))
+                    }
+                    Text("خروج").font(k.font(k.base - 0.5)).foregroundColor(k.err)
+                }
             }
             InstallRow()
             Line()
