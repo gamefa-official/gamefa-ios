@@ -59,10 +59,10 @@ enum Sub {
 
     /** Asks the server now: its answer (nil: none), kept. */
     @discardableResult
-    static func ask(timeout: TimeInterval = 20) async -> (Int, [String: Any]) {
+    static func ask(timeout: TimeInterval = 20, shop: Bool = false) async -> (Int, [String: Any]) {
         guard !Gamefa.token.isEmpty else { return (0, [:]) }
         let key = Gamefa.token
-        let (code, j) = await Gamefa.server("/sub?key=" + key, timeout: timeout)
+        let (code, j) = await Gamefa.server("/sub?key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
         if key == Gamefa.token { heard(code, j) }
         return (code, j)
     }
@@ -164,13 +164,56 @@ enum Sub {
     }
 }
 
-/** «اشتراک»: its state, the plans, the cards to pay to, the receipt. */
+/**
+ * What there is to pay to (owner 2026-12-23: "sheba or account to account too, 4 of them, and I write the title myself, not card 1
+ * or card 2"; the bank's logo; the payment's kind said with the receipt): gtr 0.65.0's `pay`; the cards alone from a server before it.
+ */
+struct PayTo {
+    struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String }
+    struct Place: Identifiable { let id: Int; let title: String; let who: String; let logo: String; let numbers: [Number] }
+    struct Way: Identifiable { let id: String; let name: String; let note: String }
+    var how = "", ask = ""
+    var ways: [Way] = []
+    var places: [Place] = []
+
+    init(_ j: [String: Any]) {
+        func t(_ d: [String: Any], _ k: String) -> String { d[k] as? String ?? "" }
+        if let p = j["pay"] as? [String: Any] {
+            how = t(p, "how")
+            ask = t(p, "ask")
+            ways = (p["ways"] as? [[String: Any]] ?? []).map { Way(id: t($0, "id"), name: t($0, "name"), note: t($0, "note")) }
+            places = (p["places"] as? [[String: Any]] ?? []).enumerated().map { n, c in
+                Place(id: n, title: t(c, "title"), who: t(c, "who"), logo: t(c, "logo"), numbers: (c["numbers"] as? [[String: Any]] ?? []).map {
+                    Number(id: t($0, "number"), label: t($0, "label"), show: t($0, "show"), note: t($0, "note"))
+                })
+            }.filter { !$0.numbers.isEmpty }
+            return
+        }
+        how = "مبلغ را کارت‌به‌کارت کنید:"
+        let cards = (j["cards"] as? [[String: Any]]) ?? [j["card"] as? [String: Any]].compactMap { $0 }
+        places = cards.enumerated().compactMap { n, c in
+            let num = t(c, "number")
+            guard !num.isEmpty else { return nil }
+            return Place(id: n, title: "بانک " + t(c, "bank"), who: "بانک \(t(c, "bank")) · به نام \(t(c, "owner"))", logo: "",
+                         numbers: [Number(id: num, label: "شمارهٔ کارت", show: Sub.fours(num), note: "")])
+        }
+    }
+
+    /** a logo's picture out of the data: text; nil = none */
+    static func picture(_ s: String) -> UIImage? {
+        guard s.hasPrefix("data:image/"), let at = s.firstIndex(of: ","), let d = Data(base64Encoded: String(s[s.index(after: at)...])) else { return nil }
+        return UIImage(data: d)
+    }
+}
+
+/** «اشتراک»: its state, the plans, the places to pay to, the receipt. */
 struct SubPanel: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.kit) var k
     @State private var answer: [String: Any]?
     @State private var plan = "m12"
     @State private var payTo = 0
+    @State private var way = ""
     @State private var receipt: UIImage?
     @State private var picked: PhotosPickerItem?
     @State private var note = ""
@@ -178,7 +221,6 @@ struct SubPanel: View {
     @State private var copied = ""
 
     private struct Plan: Identifiable { let id: String; let name: String; let price: Int }
-    private struct PayCard: Identifiable { let id: String; let bank: String; let owner: String }
 
     private var plans: [Plan] {
         (answer?["plans"] as? [[String: Any]] ?? []).compactMap { p in
@@ -187,10 +229,12 @@ struct SubPanel: View {
         }
     }
 
-    private var cards: [PayCard] {
-        ((answer?["cards"] as? [[String: Any]]) ?? [answer?["card"] as? [String: Any]].compactMap { $0 }).compactMap { c in
-            guard let n = c["number"] as? String, !n.isEmpty else { return nil }
-            return PayCard(id: n, bank: c["bank"] as? String ?? "", owner: c["owner"] as? String ?? "")
+    private var to: PayTo { PayTo(answer ?? [:]) }
+
+    @ViewBuilder private func badge(_ p: PayTo.Place, _ size: CGFloat) -> some View {
+        if let i = PayTo.picture(p.logo) {
+            Image(uiImage: i).resizable().scaledToFit().padding(3).frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color.white)).accessibilityHidden(true)
         }
     }
 
@@ -204,7 +248,7 @@ struct SubPanel: View {
             status
             // (owner 2026-12-23: "once it is active: no card numbers and no receipt until it ends; only the dates")
             if answer != nil, Sub.state.open, !Sub.state.waiting, !running {
-                if cards.isEmpty { Muted("شمارهٔ کارت گیمفا هنوز ثبت نشده است.") } else { form }
+                if to.places.isEmpty { Muted("جای واریز گیمفا هنوز ثبت نشده است.") } else { form }
             }
             if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
             KButton(busy ? "در حال گرفتن…" : "تازه کردن") { Task { await load() } }.disabled(busy)
@@ -288,7 +332,9 @@ struct SubPanel: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
         }
-        LabelText("۲. مبلغ را کارت‌به‌کارت کنید" + (cards.count > 1 ? " (فقط به یکی از دو کارت؛ اگر یکی نشد، کارت دیگر را بزنید):" : ":"))
+        LabelText("۲. " + to.how)
+        // (owner 2026-12-23: "write: please, if you can, pay inside the bank or by sheba")
+        if !to.ask.isEmpty { Text(to.ask).font(k.font(k.base, .bold)).foregroundColor(k.ok) }
         if let p = chosen {
             Box {
                 Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
@@ -296,33 +342,66 @@ struct SubPanel: View {
                 KButton(copied == "amount" ? "کپی شد ✓" : "کپی مبلغ به ریال") { copy("amount", String(p.price * 10)) }.padding(.top, 6)
             }
         }
-        // (owner 2026-12-23: "the cards as two tabs, not both at once: card number 1 and card number 2")
-        let at = payTo < cards.count ? payTo : 0
-        if cards.count > 1 {
-            HStack(spacing: 8) {
-                ForEach(Array(cards.indices), id: \.self) { n in
+        // (owner 2026-12-23: "the cards as tabs, not all at once"; then his own titles, the bank's logo)
+        let at = payTo < to.places.count ? payTo : 0
+        if to.places.count > 1 {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(Array(to.places.enumerated()), id: \.offset) { n, p in
                     Button { payTo = n } label: {
-                        Text("کارت شمارهٔ \(Sub.money(n + 1))").font(k.font(k.base, .bold)).foregroundColor(k.text)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(n == at ? k.panel2 : k.panel))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(n == at ? k.accentUi : k.line, lineWidth: n == at ? 2 : 1))
+                        HStack(spacing: 8) {
+                            badge(p, 30)
+                            Text(p.title).font(k.font(k.base, .bold)).foregroundColor(k.text)
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(n == at ? k.panel2 : k.panel))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(n == at ? k.accentUi : k.line, lineWidth: n == at ? 2 : 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(n == at ? .isSelected : [])
                 }
             }
         }
-        ForEach(cards.indices.contains(at) ? [cards[at]] : []) { c in
+        if to.places.indices.contains(at) {
+            let c = to.places[at]
             Box {
-                Text(Sub.fours(c.id)).font(k.font(k.base + 5, .bold)).foregroundColor(k.text)
-                    .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Text("بانک \(c.bank) · به نام \(c.owner)").font(k.font(k.base)).foregroundColor(k.text)
-                    .frame(maxWidth: .infinity).padding(.vertical, 6)
-                KButton(copied == c.id ? "کپی شد ✓" : "کپی شمارهٔ کارت") { copy(c.id, c.id) }
+                HStack(spacing: 10) {
+                    badge(c, 48)
+                    Text(c.who).font(k.font(k.base, .bold)).foregroundColor(k.text)
+                }
+                .frame(maxWidth: .infinity)
+                ForEach(c.numbers) { n in
+                    Muted(n.label, small: true).padding(.top, 8)
+                    Text(n.show).font(k.font(k.base + 4, .bold)).foregroundColor(k.text)
+                        .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    if !n.note.isEmpty { Muted(n.note, small: true) }
+                    KButton(copied == n.id ? "کپی شد ✓" : "کپی " + n.label) { copy(n.id, n.id) }
+                }
             }
         }
-        LabelText("۳. عکس رسید:")
+        // (owner 2026-12-23: "each kind of payment apart: with the receipt they say which"; a sheba keeps the app open longer)
+        if to.ways.count > 1 {
+            LabelText("۳. واریز را با کدام روش انجام دادید؟")
+            ForEach(to.ways) { w in
+                Button {
+                    way = w.id
+                    note = ""
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text((w.id == way ? "◉  " : "○  ") + w.name).font(k.font(k.base, .bold)).foregroundColor(k.text)
+                        if !w.note.isEmpty { Muted(w.note, small: true) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(w.id == way ? k.panel2 : k.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(w.id == way ? k.accentUi : k.line, lineWidth: w.id == way ? 2 : 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(w.id == way ? .isSelected : [])
+            }
+        }
+        LabelText(to.ways.count > 1 ? "۴. عکس رسید:" : "۳. عکس رسید:")
         if let receipt {
             Image(uiImage: receipt).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 180)
                 .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("عکس رسید")
@@ -352,7 +431,7 @@ struct SubPanel: View {
     @MainActor private func load() async {
         if busy { return }
         busy = true
-        let (code, j) = await Sub.ask()
+        let (code, j) = await Sub.ask(shop: true)
         busy = false
         if code == 200 || code == 404 {
             answer = j
@@ -364,6 +443,12 @@ struct SubPanel: View {
 
     private func send() {
         guard let p = chosen, !busy else { return }
+        let ways = to.ways
+        let sent = ways.count == 1 ? ways[0].id : ways.contains { $0.id == way } ? way : ""
+        guard ways.isEmpty || !sent.isEmpty else {
+            note = "نوع واریز را انتخاب کنید: " + ways.map(\.name).joined(separator: "، ") + "."
+            return
+        }
         guard let img = receipt, let data = img.receiptJpeg() else {
             note = "عکس رسید را انتخاب کنید."
             return
@@ -378,11 +463,12 @@ struct SubPanel: View {
                 note = err
                 return
             }
-            let (code, j) = await Gamefa.server("/sub", ["key": Gamefa.token, "plan": p.id, "attach": id, "v": Gamefa.version, "platform": "ios"], timeout: 40)
+            let (code, j) = await Gamefa.server("/sub", ["key": Gamefa.token, "plan": p.id, "attach": id, "way": sent, "v": Gamefa.version, "platform": "ios"], timeout: 40)
             Sub.heard(code, j)
             if code == 200, j["ok"] as? Bool == true {
                 answer = j
                 receipt = nil
+                way = ""
                 note = "✓ رسید شما ثبت شد."
             } else {
                 note = (j["error"] as? String).flatMap { $0.unicodeScalars.contains { $0.value > 0x600 } ? $0 : nil } ?? Gamefa.failText(code)

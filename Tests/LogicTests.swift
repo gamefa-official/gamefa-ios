@@ -260,4 +260,18 @@ final class LogicTests: XCTestCase {
         for t in ["Local: Hey!", "Loca: Hey!", "Locak In Spanish: Hey!", "Tourtsts: Easy.", "Driver: Move!", "Vagrants: Hey!"] { XCTAssertTrue(Dub.locals(t), t) }
         for t in ["Lucia: Hey!", "Jason: the locals: no", "Taxi Driver: Hey!", "Cal: Hey!", "Lori: Hey!", "Hey there"] { XCTAssertFalse(Dub.locals(t), t) }
     }
+
+    /** the places to pay to with the owner's titles, every number with its own copy; a server before it: the cards */
+    func testPlacesToPayTo() {
+        let p = PayTo(["pay": ["how": "a", "ask": "b", "ways": [["id": "number", "name": "x"], ["id": "sheba", "name": "y", "note": "z"]],
+                               "places": [["title": "واریز سریع", "who": "w", "logo": "", "numbers": [["label": "شمارهٔ کارت", "number": "6037", "show": "6037"], ["label": "شمارهٔ شبا", "number": "IR58", "show": "IR58"]]],
+                                          ["title": "خالی", "numbers": [[String: Any]]()]]] as [String: Any]])
+        XCTAssertEqual(p.places.map(\.title), ["واریز سریع"])
+        XCTAssertEqual(p.places[0].numbers.map(\.id), ["6037", "IR58"])
+        XCTAssertEqual(p.ways.map(\.id), ["number", "sheba"])
+        let old = PayTo(["cards": [["number": "6037991234567893", "bank": "ملی", "owner": "الف"]]])
+        XCTAssertEqual(old.places[0].title, "بانک ملی")
+        XCTAssertEqual(old.places[0].numbers[0].show, "6037 9912 3456 7893")
+        XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
+    }
 }
