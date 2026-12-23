@@ -206,7 +206,11 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Server.pick("auto", now: tr, ms: [ir: 45, tr: 40]), tr)
         XCTAssertEqual(Server.pick("auto", now: tr, ms: [ir: 30, tr: 40]), ir)
         XCTAssertEqual(Server.pick("auto", now: tr, ms: [:]), tr)
-        XCTAssertEqual(Server.order.count, 3)
+        // owner 2026-12-23: app.diginoy.com and app2.diginoy.com, then app2.gamefa.net, the last app.gamefa.com
+        XCTAssertEqual(Set(Server.order), Set([ir, tr, net, b]))
+        XCTAssertEqual(Server.order.count, 4)
+        XCTAssertEqual(Server.order.first, Server.now)
+        XCTAssertEqual(Server.order.dropFirst().filter { $0 != Server.now }, [ir, tr, net, b].filter { $0 != Server.now })
     }
 
     func testFontsAreBundled() {
