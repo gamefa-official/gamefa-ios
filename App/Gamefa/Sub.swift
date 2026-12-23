@@ -315,6 +315,8 @@ struct SubPanel: View {
         // (owner 2026-12-23: "write in red: send the receipt's picture right here, so the subscription is activated")
         Text("لطفاً عکس رسید واریزی را در همین قسمت ارسال کنید تا اشتراک شما فعال شود.")
             .font(k.font(k.base, .bold)).foregroundColor(k.err).fixedSize(horizontal: false, vertical: true)
+        // (owner 2026-12-23: "under the red title write: as far as possible by sheba or inside the bank"): gtr's words
+        if !to.ask.isEmpty { Text(to.ask).font(k.font(k.base, .bold)).foregroundColor(k.err).fixedSize(horizontal: false, vertical: true) }
         LabelText("۱. مدت اشتراک را انتخاب کنید:")
         ForEach(plans) { p in
             let on = p.id == chosen?.id
@@ -333,8 +335,6 @@ struct SubPanel: View {
             .accessibilityAddTraits(on ? .isSelected : [])
         }
         LabelText("۲. " + to.how)
-        // (owner 2026-12-23: "write: please, if you can, pay inside the bank or by sheba")
-        if !to.ask.isEmpty { Text(to.ask).font(k.font(k.base, .bold)).foregroundColor(k.ok) }
         if let p = chosen {
             Box {
                 Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
@@ -370,13 +370,24 @@ struct SubPanel: View {
                     Text(c.who).font(k.font(k.base, .bold)).foregroundColor(k.text)
                 }
                 .frame(maxWidth: .infinity)
+                // (owner 2026-12-23: "an icon before the number, not the copy button; and write: to copy, press the icon")
+                Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار شماره بزنید.", small: true)
                 ForEach(c.numbers) { n in
                     Muted(n.label, small: true).padding(.top, 8)
-                    Text(n.show).font(k.font(k.base + 4, .bold)).foregroundColor(k.text)
-                        .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity)
-                        .lineLimit(1).minimumScaleFactor(0.5)
+                    HStack(spacing: 10) {
+                        Button { copy(n.id, n.id) } label: {
+                            Image(systemName: copied == n.id ? "checkmark" : "doc.on.doc").font(.system(size: 18)).foregroundColor(k.accentUi)
+                                .frame(width: 44, height: 44)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(k.panel2))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("کپی " + n.label)
+                        Text(n.show).font(k.font(k.base + 4, .bold)).foregroundColor(k.text)
+                            .environment(\.layoutDirection, .leftToRight)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                    .frame(maxWidth: .infinity)
                     if !n.note.isEmpty { Muted(n.note, small: true) }
-                    KButton(copied == n.id ? "کپی شد ✓" : "کپی " + n.label) { copy(n.id, n.id) }
                 }
             }
         }
