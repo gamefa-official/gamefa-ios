@@ -160,10 +160,10 @@ struct MorePanel: View {
         let _ = m.rev
         VStack(alignment: .leading, spacing: 0) {
             PageTitle(L("More"), sub: L("Game and app settings"))
-            // 1.0.6 (owner 2026-12-24: "two themes, black and light"): first, in words
+            // 1.0.6 (owner 2026-12-24: "two themes, dark and light"): first, in words
             Box(pad: 12) {
                 SettingRow(icon: m.dark ? Icon.moon : Icon.sun, label: "ظاهر برنامه") {
-                    Segmented(options: [("dark", "مشکی"), ("light", "روشن")], value: m.dark ? "dark" : "light") { m.setDark($0 == "dark") }
+                    Segmented(options: [("dark", "تیره"), ("light", "روشن")], value: m.dark ? "dark" : "light") { m.setDark($0 == "dark") }
                         .frame(width: 170)
                 }
             }

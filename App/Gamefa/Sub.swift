@@ -235,6 +235,7 @@ struct SubPanel: View {
     @State private var way = ""
     @State private var receipt: UIImage?
     @State private var picked: PhotosPickerItem?
+    @State private var choosing = false
     @State private var note = ""
     @State private var busy = false
     @State private var copied = ""
@@ -279,12 +280,14 @@ struct SubPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             if !busy { Task { await load() } }
         }
+        // 1.0.7 (owner 2026-12-24: "sending with no picture chosen opens the gallery by itself")
+        .photosPicker(isPresented: $choosing, selection: $picked, matching: .images)
         .onChange(of: picked) { item in
             guard let item else { return }
             Task { @MainActor in
                 if let d = try? await item.loadTransferable(type: Data.self), let i = UIImage(data: d) {
                     receipt = i
-                    note = ""
+                    note = "✓ عکس رسید انتخاب شد. حالا «پرداخت کردم، ارسال رسید» را بزنید."
                 } else {
                     note = "این عکس باز نشد؛ از رسید اسکرین‌شات بگیرید و همان را انتخاب کنید."
                 }
@@ -442,11 +445,16 @@ struct SubPanel: View {
             Image(uiImage: receipt).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 180)
                 .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("عکس رسید")
         }
+        // (owner 2026-12-24: "bigger, someone may not see it: about as big as the sending one")
         PhotosPicker(selection: $picked, matching: .images) {
-            Text(receipt == nil ? "انتخاب عکس رسید" : "عوض کردن عکس").font(k.font(k.base, .bold)).foregroundColor(k.text)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 9).fill(k.panel2))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line, lineWidth: 1))
+            HStack(spacing: 8) {
+                Image(systemName: "photo")
+                Text(receipt == nil ? "انتخاب عکس رسید" : "عوض کردن عکس")
+            }
+            .font(k.font(k.base, .bold)).foregroundColor(k.text)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(RoundedRectangle(cornerRadius: 9).fill(receipt == nil ? k.accentSoft : k.panel2))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(receipt == nil ? k.accentUi : k.line, lineWidth: receipt == nil ? 2 : 1))
         }
         .disabled(busy)
         KButton("پرداخت کردم، ارسال رسید", primary: true) { send() }.disabled(busy)
@@ -487,6 +495,7 @@ struct SubPanel: View {
         }
         guard let img = receipt, let data = img.receiptJpeg() else {
             note = "عکس رسید را انتخاب کنید."
+            choosing = true
             return
         }
         busy = true

@@ -212,7 +212,7 @@ final class Cfg {
     }
 
     /// gamefa's own games (owner 2026-12-22: "four games allowed")
-    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6"]
+    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson"]
 
     /// The game chosen in Play: the player's own profile last used for it, or the built-in one.
     func playGame(_ game: String, _ d: UserDefaults = .standard) {

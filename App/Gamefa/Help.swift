@@ -122,6 +122,7 @@ struct GuidePanel: View {
         ]),
         ("دوبله", [
             "در تنظیمات زیرنویس بازی «Speaker Names» را روشن کنید؛ بدون نام گوینده دوبله پخش نمی‌شود.",
+            "Kingdom Come: Deliverance II: زیرنویس و «Speaker name» در Settings › Game Settings هستند و «Speaker name» از اول خاموش است.",
             "دوبله از گوشی پخش می‌شود. صدای رسانهٔ گوشی را زیاد کنید.",
         ]),
         ("پیام‌های رایج", [

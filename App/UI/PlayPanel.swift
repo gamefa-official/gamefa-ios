@@ -106,7 +106,7 @@ struct PlayPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(k.line, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(m.dark ? "ظاهر روشن" : "ظاهر مشکی")
+            .accessibilityLabel(m.dark ? "ظاهر روشن" : "ظاهر تیره")
             .accessibilityIdentifier("theme")
         }
         .padding(.top, 6)

@@ -40,6 +40,10 @@ final class ReconnectTests: XCTestCase {
         for lost: Int32 in [2, 7, 8, 10] { XCTAssertTrue(PsStream.lostConnection(lost), "\(lost)") }
         // … not 1 STOPPED, 4 in use elsewhere, 11 the PS5 disconnected, 12 it shut down
         for kept: Int32 in [0, 1, 3, 4, 5, 6, 9, 11, 12, 13] { XCTAssertFalse(PsStream.lostConnection(kept), "\(kept)") }
+        // F221: the PS5 stopped hearing the phone (the Wi-Fi gone for some seconds): lost, not ended on purpose
+        XCTAssertTrue(PsStream.lostConnection(11, words: "heartbeat failure"))
+        XCTAssertFalse(PsStream.lostConnection(11, words: "Server shutting down"))
+        XCTAssertFalse(PsStream.lostConnection(12, words: "heartbeat failure"))
         // (the numbers are chiaki's: its words for them)
         XCTAssertEqual(PsStream.quitReasonWords(10), "Unknown Error in Stream Connection")
         XCTAssertEqual(PsStream.quitReasonWords(7), "Unknown Ctrl Error")

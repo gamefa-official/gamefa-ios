@@ -48,13 +48,17 @@ final class PsStream {
      * Chiaki's quit reasons that mean the network lost the PS5 (a Wi-Fi hiccup: no answer in time),
      * as opposed to the PS5 refusing, being in use elsewhere, shutting down, or the user stopping.
      */
-    static func lostConnection(_ reason: Int32, _ failure: PsRequestFailure? = nil) -> Bool {
+    static func lostConnection(_ reason: Int32, _ failure: PsRequestFailure? = nil, words: String? = nil) -> Bool {
         // (a session request the PS5 refused isn't a lost connection: trying again gets the same answer)
         if reason == 2, let f = failure, f != .noAnswer, f != .noReply { return false }
         // (ChiakiQuitReason's values, chiaki-ng's session.h, in its order: the shim passes only plain
         // ints. 2 SESSION_REQUEST_UNKNOWN, 7 CTRL_UNKNOWN, 8 CTRL_CONNECT_FAILED, 10 STREAM_CONNECTION_UNKNOWN;
         // not 1 STOPPED, 3 refused, 4 in use elsewhere, 5 crashed, 6 version, 9 refused, 11 the PS5
         // disconnected, 12 it shut down, 13 PSN)
+        // F221 (#1548): 11 with "heartbeat failure" is a lost network too. When the Wi-Fi is gone for some
+        // seconds and one packet to the PS5 is given up, the PS5 takes nothing that comes after it, stops
+        // hearing the phone and ends the session itself: the phone has to connect again.
+        if reason == 11 { return words?.range(of: "heartbeat", options: .caseInsensitive) != nil }
         return [2, 7, 8, 10].contains(reason)
     }
 
@@ -236,7 +240,7 @@ final class PsStream {
             } else {
                 requestFailure = nil
             }
-            lostConnection = Self.lostConnection(Int32(value), requestFailure)
+            lostConnection = Self.lostConnection(Int32(value), requestFailure, words: text)
             stillInUse = value == 4 || requestFailure == .inUse
             let reason = String(cString: vit_ps_quit_reason_string(Int32(value)))
             let detail = requestFailure?.short ?? ((text?.isEmpty == false) ? text! : reason)
