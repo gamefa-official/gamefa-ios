@@ -212,6 +212,12 @@ final class Cfg {
     }
 
     /// gamefa's own games (owner 2026-12-22: "four games allowed")
+    /** a read area's name in Persian, the words of Android's areas page (AREA_FA); the player's own area keeps its name */
+    static func areaName(_ a: NSDictionary?) -> String { areaFa[s(a, "id")] ?? L(s(a, "name")) }
+    private static let areaFa = ["subtitles": "زیرنویس بازی", "help": "کادر راهنمای بازی (بالا چپ)", "instructions": "هدف مأموریت (بالای صفحه)",
+                                 "mission_card": "کارت مأموریت (نقشه و دوربین)", "phone": "پیام‌های گوشی (پیامک)",
+                                 "notices": "خبر پیام‌ها (پایین راست)", "car_card": "کارت ماشین (پایین راست)"]
+
     static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson"]
 
     /// The game chosen in Play: the player's own profile last used for it, or the built-in one.

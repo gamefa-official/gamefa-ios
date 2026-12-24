@@ -75,7 +75,7 @@ final class PreviewView: UIView {
                 c.stroke(band.insetBy(dx: 0.75, dy: 0.75))
                 c.restoreGState()
                 if sel {
-                    tag(L("Translation · {name}", ("name", Cfg.s(a, "name"))), at: band, color: Self.blue)
+                    tag(L("Translation · {name}", ("name", Cfg.areaName(a))), at: band, color: Self.blue)
                     if editable && !cfg.locked() { handle(at: CGPoint(x: band.maxX, y: band.maxY), Self.blue) }
                 }
                 // the read area (yellow)
@@ -86,7 +86,7 @@ final class PreviewView: UIView {
                 c.setLineDash(phase: 0, lengths: [5, 4])
                 c.stroke(r)
                 c.restoreGState()
-                (Cfg.s(a, "name") as NSString).draw(at: CGPoint(x: r.minX + 3, y: max(r.minY - 14, 0)),
+                (Cfg.areaName(a) as NSString).draw(at: CGPoint(x: r.minX + 3, y: max(r.minY - 14, 0)),
                                                     withAttributes: [.font: UIFont.boldSystemFont(ofSize: 10), .foregroundColor: Kit.accent])
                 if sel && editable && !cfg.locked() { handle(at: CGPoint(x: r.maxX, y: r.maxY), Kit.accent) }
             }

@@ -318,7 +318,7 @@ struct PlayPanel: View {
         default: source = L("Not chosen yet")
         }
         let sourceNote = console == "ps5" && !Ps5.available ? L("PS Remote Play isn't in this build of the app.") : (m.state == .reading ? L("Reading the game") : "")
-        let names = m.cfg.editableAreas().filter { Cfg.b($0, "enabled", true) }.map { Cfg.s($0, "name") }.joined(separator: ", ")
+        let names = m.cfg.editableAreas().filter { Cfg.b($0, "enabled", true) }.map { Cfg.areaName($0) }.joined(separator: I18n.rtl ? "، " : ", ")
         return VStack(spacing: 0) {
             glanceLine(Icon.source, L("Picture source"), source + (sourceNote.isEmpty ? "" : " · " + sourceNote)) { m.go("source") }
             glanceLine(Icon.areas, L("Read areas"), names.isEmpty ? "—" : names) { m.go("areas") }

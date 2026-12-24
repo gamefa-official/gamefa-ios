@@ -146,7 +146,7 @@ struct AreasPanel: View {
                 }))
                 .labelsHidden().tint(k.accentUi).fixedSize()
                 if locked {
-                    Text(Cfg.s(a, "name")).font(k.font(k.base, .bold)).foregroundColor(k.text)
+                    Text(Cfg.areaName(a)).font(k.font(k.base, .bold)).foregroundColor(k.text)
                 } else {
                     KInput(value: Cfg.s(a, "name")) {
                         a["name"] = $0

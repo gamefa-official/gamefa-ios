@@ -53,6 +53,16 @@ enum I18n {
 
     static func lookup(_ en: String) -> String { dict[en] ?? en }
 
+    /** F224: a Persian line that begins with a Latin word ("Xbox خود را انتخاب کنید") is set from the left by the system, its words
+     * in the wrong order: a right-to-left mark before it. A line without Persian (a name, an address) stays as it is. */
+    static func lined(_ s: String) -> String {
+        guard rtl else { return s }
+        func persian(_ u: Unicode.Scalar) -> Bool { (0x0600...0x06FF).contains(u.value) || (0xFB50...0xFEFC).contains(u.value) }
+        guard let first = s.unicodeScalars.first(where: { $0.properties.isAlphabetic || $0.value == 0x200F }), first.value != 0x200F, !persian(first),
+              s.unicodeScalars.contains(where: persian) else { return s }
+        return "\u{200F}" + s
+    }
+
     private static func readLangs() -> [UiLang] {
         let l = uiLanguages().map { UiLang(code: $0.code, name: $0.name, rtl: $0.rtl) }
         return l.isEmpty ? [UiLang(code: "en", name: "English", rtl: false)] : l
@@ -69,5 +79,5 @@ enum I18n {
 func L(_ en: String, _ vars: (String, Any)...) -> String {
     var s = I18n.lookup(en)
     for (k, v) in vars { s = s.replacingOccurrences(of: "{\(k)}", with: "\(v)") }
-    return s.replacingOccurrences(of: "VI Translator", with: I18n.code == "en" ? "Gamefa" : "گیمفا")
+    return I18n.lined(s.replacingOccurrences(of: "VI Translator", with: I18n.code == "en" ? "Gamefa" : "گیمفا"))
 }

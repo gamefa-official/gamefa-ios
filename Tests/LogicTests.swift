@@ -299,6 +299,18 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
     }
 
+    /** F224: a Persian line beginning with a Latin word keeps its order; the read areas' names are Persian */
+    func testPersianLinesBeginningInLatin() throws {
+        I18n.use("fa")
+        XCTAssertEqual(I18n.lined("Xbox خود را انتخاب کنید"), "\u{200F}Xbox خود را انتخاب کنید")
+        XCTAssertEqual(I18n.lined(I18n.lined("5 PS5 را")), "\u{200F}5 PS5 را")
+        XCTAssertEqual(I18n.lined("کد Xbox"), "کد Xbox")
+        XCTAssertEqual(I18n.lined("PlayStation 5"), "PlayStation 5")
+        XCTAssertEqual(Cfg.areaName(["id": "instructions", "name": "Instructions (bottom)"] as NSDictionary), "هدف مأموریت (بالای صفحه)")
+        XCTAssertEqual(Cfg.areaName(["id": "x1", "name": "Mine"] as NSDictionary), "Mine")
+        XCTAssertTrue(L("PlayStation 5 (not linked yet)").hasPrefix("\u{200F}PlayStation"))
+    }
+
     /** 1.0.7: thirteen games to choose from, each with its own profile in the core; the version shown is the app's own */
     func testNineGames() throws {
         XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson"])
