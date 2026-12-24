@@ -61,13 +61,13 @@ struct SourcePanel: View {
             m.rev += 1
         } label: {
             VStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 24, weight: .semibold)).foregroundColor(on ? k.orange : k.muted)
+                Image(systemName: icon).font(.system(size: 24, weight: .semibold)).foregroundColor(on ? k.accentUi : k.muted)
                 Text(name).font(k.font(k.base - 0.5, .bold)).foregroundColor(on ? k.text : k.muted).lineLimit(2).multilineTextAlignment(.center)
             }
             .padding(.horizontal, 6).padding(.vertical, 16)
             .frame(maxWidth: .infinity, minHeight: 96)
-            .background(RoundedRectangle(cornerRadius: 20).fill(on ? k.panel2 : k.panel))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 14).fill(on ? k.panel2 : k.panel))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("console-\(id)")

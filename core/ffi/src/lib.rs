@@ -875,6 +875,13 @@ pub fn languages() -> Vec<Language> {
     langs::LANGS.iter().map(|l| Language { code: l.code.into(), name: l.name.into(), native: l.native.into(), rtl: l.rtl }).collect()
 }
 
+/// Gamefa 1.0.6 (owner 2026-12-24): what the server said with the last translation about the game being played, when it is not
+/// the one chosen: `{game, name, asked, text}` as JSON; empty when it fits.
+#[uniffi::export]
+pub fn gtr_wrong_game() -> String {
+    vi_translator_core::translate::GTR_WRONG_GAME.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// This core's version (the desktop app's version it matches).
 #[uniffi::export]
 pub fn core_version() -> String {

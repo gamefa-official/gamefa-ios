@@ -71,7 +71,7 @@ struct Ps5LinkView: View {
                         Rectangle().fill(i == 0 ? Color.clear : (steps[i - 1].1 ? k.ok : k.line)).frame(height: 2)
                         Text(s.1 ? "✓" : String(i + 1)).font(k.font(k.base, .bold)).foregroundColor(s.1 || i == next ? .white : k.muted)
                             .frame(width: 34, height: 34)
-                            .background(Circle().fill(s.1 ? AnyShapeStyle(k.ok) : i == next ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel3)))
+                            .background(Circle().fill(s.1 ? AnyShapeStyle(k.ok) : i == next ? AnyShapeStyle(Kit.brand) : AnyShapeStyle(k.panel3)))
                         Rectangle().fill(i == steps.count - 1 ? Color.clear : (s.1 ? k.ok : k.line)).frame(height: 2)
                     }
                     Text(s.0).font(k.font(k.base - 2.5, .bold)).foregroundColor(s.1 || i == next ? k.text : k.muted)
@@ -93,15 +93,15 @@ struct Ps5LinkView: View {
             HStack(spacing: 12) {
                 Text(done ? "✓" : String(n)).font(k.font(k.base, .bold)).foregroundColor(done || open ? .white : k.muted)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(done ? AnyShapeStyle(k.ok) : open ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel3)))
+                    .background(Circle().fill(done ? AnyShapeStyle(k.ok) : open ? AnyShapeStyle(Kit.brand) : AnyShapeStyle(k.panel3)))
                 Text(title).font(k.font(k.base + 1, .bold)).foregroundColor(open || done ? k.text : k.muted)
                 Spacer()
             }
             if open || done { content().padding(.top, 10) }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 22).fill(k.panel))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(active ? k.accentUi : k.line, lineWidth: active ? 1.5 : 1))
+        .background(RoundedRectangle(cornerRadius: 14).fill(k.panel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(active ? k.accentUi : k.line, lineWidth: active ? 1.5 : 1))
         .opacity(!open && !done ? 0.6 : 1)
         .padding(.top, 12)
     }
@@ -337,7 +337,7 @@ struct Ps5LinkView: View {
         VStack(alignment: .leading, spacing: 0) {
             // (a soft teal glow: linked)
             Box(pad: 18, border: k.ok.opacity(0.35),
-                fill: AnyShapeStyle(LinearGradient(colors: [k.ok.opacity(0.15), k.panel, k.pink.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))) {
+                fill: AnyShapeStyle(LinearGradient(colors: [k.ok.opacity(0.15), k.panel, Kit.brand.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))) {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.name).font(k.font(k.base + 4, .heavy)).foregroundColor(k.text)
@@ -346,8 +346,8 @@ struct Ps5LinkView: View {
                     Spacer(minLength: 0)
                     Image(systemName: Icon.source).font(.system(size: 26, weight: .semibold)).foregroundColor(k.ok)
                         .frame(width: 60, height: 60)
-                        .background(RoundedRectangle(cornerRadius: 18).fill(k.ok.opacity(0.13)))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(k.ok.opacity(0.4), lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(k.ok.opacity(0.13)))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(k.ok.opacity(0.4), lineWidth: 1))
                 }
                 Muted(L("Start translating connects to it with Remote Play. If it is in rest mode, Wake turns it on."), small: true).padding(.top, 10)
                 HStack(spacing: 8) {

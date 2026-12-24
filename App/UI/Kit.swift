@@ -3,32 +3,33 @@ import SwiftUI
 import UIKit
 
 /**
- * The desktop app's look ("Vice City", from its logo; ui/style.css), as the Android app's Kit: a
- * night-purple base, a sunset pink → orange accent, a neon teal for "live". Dark is the main theme;
- * light keeps the accents on a soft, warm white.
+ * Gamefa's look (1.0.6, owner 2026-12-24: "the menus' colours as Gamefa's, a design that is not VI Translator's, two themes,
+ * black and light"; the same as Android's Kit.kt and Windows' ui/style.css): the site's red on black or on white, flat,
+ * corners a little rounded.
  */
 struct Kit {
     let dark: Bool
 
-    var bg: Color { Kit.c(dark ? 0x0f0b17 : 0xf7f3fa) }
-    var panel: Color { Kit.c(dark ? 0x17111f : 0xffffff) }
-    var panel2: Color { Kit.c(dark ? 0x20182b : 0xf1eaf6) }
-    var panel3: Color { Kit.c(dark ? 0x2a2038 : 0xe9dff1) }
-    var line: Color { Kit.c(dark ? 0x2f2440 : 0xe3d8ec) }
-    var text: Color { Kit.c(dark ? 0xf1ebf8 : 0x241a31) }
-    var muted: Color { Kit.c(dark ? 0xa193b5 : 0x6f6283) }
-    var neon: Color { Kit.c(dark ? 0x3ef0d8 : 0x0d9488) }
-    var pink: Color { Kit.c(dark ? 0xff5aa5 : 0xe0367f) }
-    var orange: Color { Kit.c(dark ? 0xff9a4a : 0xf07a2a) }
-    var accentUi: Color { Kit.c(dark ? 0xff6fae : 0xd42e78) }
-    var accentSoft: Color { dark ? Color(red: 1, green: 0x5a / 255, blue: 0xa5 / 255).opacity(0x1f / 255) : Color(red: 0xe0 / 255, green: 0x36 / 255, blue: 0x7f / 255).opacity(0x1a / 255) }
-    var stage: Color { Kit.c(dark ? 0x07050b : 0x0d0915) }
-    var ok: Color { Kit.c(dark ? 0x3ef0d8 : 0x0f8f6b) }
-    var warn: Color { Kit.c(dark ? 0xffb35c : 0xc2620a) }
-    var err: Color { Kit.c(dark ? 0xff7a7a : 0xdc2626) }
+    var bg: Color { Kit.c(dark ? 0x0b0c10 : 0xf3f4f7) }
+    var panel: Color { Kit.c(dark ? 0x14161c : 0xffffff) }
+    var panel2: Color { Kit.c(dark ? 0x1d2028 : 0xeceef3) }
+    var panel3: Color { Kit.c(dark ? 0x353a47 : 0xcfd4de) }
+    var line: Color { Kit.c(dark ? 0x282c37 : 0xd9dde6) }
+    var text: Color { Kit.c(dark ? 0xf3f4f7 : 0x14161c) }
+    var muted: Color { Kit.c(dark ? 0xa0a7b5 : 0x5a6272) }
+    /** what is translated and running now */
+    var live: Color { Kit.c(dark ? 0x2fd08a : 0x0f8a55) }
+    /** links, icons and the borders of what is chosen, on the app's own background */
+    var accentUi: Color { Kit.c(dark ? 0xff5574 : 0xcf163d) }
+    var accentSoft: Color { Kit.brand.opacity(dark ? 0.16 : 0.09) }
+    var stage: Color { Kit.c(dark ? 0x050608 : 0x0b0c10) }
+    var ok: Color { live }
+    var warn: Color { Kit.c(dark ? 0xffb454 : 0xb45309) }
+    var err: Color { Kit.c(dark ? 0xff8a7a : 0xb3261e) }
+    /** Gamefa's red (the site's, the logo's): what is chosen, the main buttons */
+    static let brand = c(0xec204b)
     /** the read-area boxes (drawn over the dark game picture) */
     static let accent = UIColor(red: 1, green: 0xd2 / 255, blue: 0x5a / 255, alpha: 1)
-    static let sunset = LinearGradient(colors: [c(0xff4f9a), c(0xff8a3d)], startPoint: .leading, endPoint: .trailing)
 
     /** the base text size: Arabic script reads better a little bigger */
     var base: CGFloat { I18n.arabicScript ? 16 : 15 }

@@ -91,11 +91,11 @@ struct Badge: View {
     var body: some View {
         Text(text).font(k.font(k.base - 3.5, .bold)).foregroundColor(on ? .white : k.muted)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(on ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel3)))
+            .background(RoundedRectangle(cornerRadius: 6).fill(on ? Kit.brand : k.panel2))
     }
 }
 
-/** The desktop's buttons: primary (the sunset), plain, or danger. */
+/** The desktop's buttons: primary (Gamefa's red), plain, or danger. */
 struct KButton: View {
     @Environment(\.kit) var k
     @Environment(\.isEnabled) var enabled
@@ -125,9 +125,9 @@ struct KButton: View {
             .padding(.horizontal, 14).padding(.vertical, 11)
             .frame(maxWidth: full ? .infinity : nil, minHeight: 44)
             .background(
-                RoundedRectangle(cornerRadius: 9).fill(primary ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel2))
+                RoundedRectangle(cornerRadius: 10).fill(primary ? AnyShapeStyle(Kit.brand) : AnyShapeStyle(k.panel2))
             )
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(primary ? Color.clear : (danger ? k.err.opacity(0.5) : k.line), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(primary ? Color.clear : (danger ? k.err.opacity(0.5) : k.line), lineWidth: 1))
             .opacity(enabled ? 1 : 0.45)
         }
         .buttonStyle(.plain)
@@ -206,6 +206,113 @@ struct Select: View {
     }
 
     static let group = "—group:"
+}
+
+/** A warning that is seen: Gamefa's soft red, a red mark at its start. */
+struct WarnBox: View {
+    @Environment(\.kit) var k
+    let text: String
+    init(_ t: String) { text = t }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 2).fill(Kit.brand).frame(width: 4)
+            Text(text).font(k.font(k.base - 1.5)).foregroundColor(k.text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(RoundedRectangle(cornerRadius: 9).fill(k.accentSoft))
+    }
+}
+
+/**
+ * A long list to choose from, as a sheet (1.0.6, owner 2026-12-24: "the scrolling of the games' list is not seen, some may not
+ * know there are more games below"): how many there are beside the title, and while there is more below a red line at the bottom
+ * that says how many (a tap goes on).
+ */
+struct PickSheet: View {
+    @Environment(\.kit) var k
+    let title: String
+    let unit: String
+    let note: String
+    let options: [(String, String)]
+    let value: String
+    let changed: (String) -> Void
+    @State private var bottoms: [Int: CGFloat] = [:]
+    @State private var height: CGFloat = 0
+
+    private var below: Int { height == 0 ? 0 : options.indices.filter { (bottoms[$0] ?? .infinity) > height + 14 }.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(title).font(k.font(k.base + 4, .heavy)).foregroundColor(k.text)
+                Spacer(minLength: 8)
+                Badge("\(PickSheet.fa(options.count)) \(unit)")
+            }
+            .padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 10)
+            if !note.isEmpty { WarnBox(note).padding(.horizontal, 14).padding(.bottom, 10) }
+            Rectangle().fill(k.line).frame(height: 1)
+            ScrollViewReader { go in
+                ScrollView(showsIndicators: true) {
+                    VStack(spacing: 2) {
+                        ForEach(options.indices, id: \.self) { i in
+                            row(i).id(i)
+                                .background(GeometryReader { g in
+                                    Color.clear.preference(key: RowEnds.self, value: [i: g.frame(in: .named("pick")).maxY])
+                                })
+                        }
+                    }
+                    .padding(.vertical, 6).padding(.horizontal, 8)
+                }
+                .coordinateSpace(name: "pick")
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { height = $0 }
+                })
+                .onPreferenceChange(RowEnds.self) { bottoms = $0 }
+                .onAppear {
+                    if let i = options.firstIndex(where: { $0.0 == value }), i > 2 { go.scrollTo(i, anchor: .center) }
+                }
+                if below > 0 {
+                    let n = below
+                    Button { withAnimation { go.scrollTo(options.count - 1, anchor: .bottom) } } label: {
+                        Text("▼  \(PickSheet.fa(n)) \(unit) دیگر پایین‌تر").font(k.font(k.base, .bold)).foregroundColor(.white)
+                            .frame(maxWidth: .infinity, minHeight: 44).background(Kit.brand)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .background(k.panel.ignoresSafeArea())
+        .presentationDetents([.large])
+    }
+
+    private func row(_ i: Int) -> some View {
+        let on = options[i].0 == value
+        return Button { changed(options[i].0) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 21, weight: .semibold))
+                    .foregroundColor(on ? Kit.brand : k.muted)
+                Text(options[i].1).font(k.font(k.base + 0.5, on ? .bold : .regular)).foregroundColor(k.text).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 52)
+            .background(RoundedRectangle(cornerRadius: 10).fill(on ? k.accentSoft : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("pick-" + options[i].0)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// a number in Persian digits
+    static func fa(_ n: Int) -> String { String(String(n).map { c in c.wholeNumberValue.map { Array("۰۱۲۳۴۵۶۷۸۹")[$0] } ?? c }) }
+}
+
+private struct RowEnds: PreferenceKey {
+    static let defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) { value.merge(nextValue()) { $1 } }
 }
 
 /** A switch with its words (the desktop's checkboxes). */

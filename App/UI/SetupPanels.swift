@@ -37,8 +37,8 @@ struct ShowPanel: View {
           PageTitle(L("Show on"), sub: L("Where you want to see the translations"))
           Group {
             // ---- a TV: the main way, as a card of its own with a small TV drawn in it
-            Box(pad: 18, border: k.pink.opacity(0.35),
-                fill: AnyShapeStyle(LinearGradient(colors: [k.pink.opacity(0.18), k.panel, k.orange.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))) {
+            Box(pad: 18, border: Kit.brand.opacity(0.35),
+                fill: AnyShapeStyle(LinearGradient(colors: [Kit.brand.opacity(0.18), k.panel, k.accentUi.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))) {
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L("Show on a TV")).font(k.font(k.base + 4, .heavy)).foregroundColor(k.text)
@@ -53,7 +53,7 @@ struct ShowPanel: View {
                     }
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Capsule().fill(Kit.sunset))
+                    .background(RoundedRectangle(cornerRadius: 11).fill(Kit.brand))
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 16)
@@ -98,8 +98,8 @@ struct ShowPanel: View {
                         KLink(L("Remove")) { forgetting = tv }
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 22).fill(k.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(k.line, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(k.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(k.line, lineWidth: 1))
                     .padding(.top, 8)
                 }
                 // (iOS pauses the app soon after it leaves the screen, and the TVs' page with it)
@@ -254,20 +254,20 @@ struct ShowPanel: View {
     }
 }
 
-/** A small TV with a sunset on it and a subtitle line: what showing on a TV gives. */
+/** A small TV with a picture on it and a subtitle line: what showing on a TV gives. */
 struct TvDrawing: View {
     var body: some View {
         VStack(spacing: 6) {
             ZStack(alignment: .bottom) {
-                LinearGradient(colors: [Kit.c(0x3a1a5c), Kit.c(0xc2407a), Kit.c(0xff8a3d)], startPoint: .top, endPoint: .bottom)
-                Circle().fill(Kit.c(0xffd98a)).frame(width: 28, height: 28).offset(y: -14)
-                Rectangle().fill(Kit.c(0x120c1c)).frame(height: 18)
+                LinearGradient(colors: [Kit.c(0x1b1f2a), Kit.c(0x39435a), Kit.c(0x7d8797)], startPoint: .top, endPoint: .bottom)
+                Circle().fill(Kit.brand).frame(width: 28, height: 28).offset(y: -14)
+                Rectangle().fill(Kit.c(0x0b0c10)).frame(height: 18)
                 RoundedRectangle(cornerRadius: 2).fill(Color.white).frame(width: 54, height: 3).padding(.bottom, 8)
             }
             .frame(width: 110, height: 70)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Kit.c(0x8a7fa0), lineWidth: 2))
-            Capsule().fill(Kit.c(0x8a7fa0)).frame(width: 34, height: 4)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Kit.c(0x8a92a3), lineWidth: 2))
+            Capsule().fill(Kit.c(0x8a92a3)).frame(width: 34, height: 4)
         }
         .accessibilityHidden(true)
     }
@@ -474,8 +474,8 @@ struct TranslatorPanel: View {
                         Text(langName).font(k.font(k.base - 0.5, .bold)).foregroundColor(k.text).lineLimit(1)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Capsule().fill(k.panel))
-                    .overlay(Capsule().stroke(k.line, lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 9).fill(k.panel2))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line, lineWidth: 1))
                 }
                 .accessibilityLabel(L("Language"))
             }
@@ -571,17 +571,17 @@ struct TranslatorPanel: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L(Cfg.s(e, "name"))).font(k.font(k.base + 0.5, .bold)).foregroundColor(k.text).multilineTextAlignment(.leading)
-                    Text(L(Cfg.s(e, "badge"))).font(k.font(k.base - 1.5, on ? .bold : .regular)).foregroundColor(on ? k.orange : k.muted)
+                    Text(L(Cfg.s(e, "badge"))).font(k.font(k.base - 1.5, on ? .bold : .regular)).foregroundColor(on ? k.accentUi : k.muted)
                 }
                 Spacer(minLength: 0)
-                Circle().fill(on ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(Color.clear))
+                Circle().fill(on ? AnyShapeStyle(Kit.brand) : AnyShapeStyle(Color.clear))
                     .overlay(Circle().stroke(on ? Color.clear : k.muted, lineWidth: 1.5))
                     .frame(width: 22, height: 22)
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 18).fill(on ? k.panel2 : k.panel))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 12).fill(on ? k.panel2 : k.panel))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -613,8 +613,8 @@ struct TranslatorPanel: View {
                                 Button { cfg.put(key, o.0) } label: {
                                     Text(o.1).font(k.font(k.base, .bold)).foregroundColor(on ? .white : k.text)
                                         .padding(.horizontal, 18).padding(.vertical, 12)
-                                        .background(Capsule().fill(on ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel)))
-                                        .overlay(Capsule().stroke(on ? Color.clear : k.line, lineWidth: 1))
+                                        .background(RoundedRectangle(cornerRadius: 9).fill(on ? Kit.brand : k.panel2))
+                                        .overlay(RoundedRectangle(cornerRadius: 9).stroke(on ? Color.clear : k.line, lineWidth: 1))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -638,13 +638,13 @@ struct TranslatorPanel: View {
                 Text(parts[0]).font(k.font(k.base, .heavy)).foregroundColor(k.text).multilineTextAlignment(.center)
                     .environment(\.layoutDirection, .leftToRight)
                 if parts.count > 1 {
-                    Text(parts[1]).font(k.font(k.base - 2, on ? .bold : .regular)).foregroundColor(on ? k.orange : k.muted).multilineTextAlignment(.center)
+                    Text(parts[1]).font(k.font(k.base - 2, on ? .bold : .regular)).foregroundColor(on ? k.accentUi : k.muted).multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(on ? k.panel2 : k.panel))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
+            .background(RoundedRectangle(cornerRadius: 12).fill(on ? k.panel2 : k.panel))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? k.accentUi : k.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

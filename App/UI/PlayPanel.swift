@@ -14,6 +14,7 @@ struct PlayPanel: View {
     /** lines older than this were cleared from the list (clear) */
     @State private var clearedAt: UInt64 = 0
     @State private var full = false
+    @State private var pickGame = false
     /** the live translations full screen */
     @State private var liveFull = false
     @State private var snap: SnapResult?
@@ -92,11 +93,21 @@ struct PlayPanel: View {
                 .foregroundColor(k.text)
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .frame(maxWidth: 170)
-                .background(Capsule().fill(k.panel))
-                .overlay(Capsule().stroke(k.line, lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 10).fill(k.panel))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(k.line, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("Game profile"))
+            // (1.0.6: the black and the light theme, at hand)
+            Button { m.setDark(!m.dark) } label: {
+                Image(systemName: m.dark ? Icon.sun : Icon.moon).font(.system(size: 16, weight: .semibold)).foregroundColor(k.text)
+                    .frame(width: 42, height: 42)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(k.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(k.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(m.dark ? "ظاهر روشن" : "ظاهر مشکی")
+            .accessibilityIdentifier("theme")
         }
         .padding(.top, 6)
     }
@@ -110,8 +121,8 @@ struct PlayPanel: View {
                 Text(m.statusText).font(k.font(k.base - 1, .bold)).foregroundColor(m.state == .failed ? k.err : k.text).lineLimit(2)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(k.panel))
-            .overlay(Capsule().stroke(k.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 9).fill(k.panel))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line, lineWidth: 1))
             .padding(.top, 18)
             Text(m.state == .reading ? L("Translating") : (m.state.running ? L("Starting…") : L("Ready to translate")))
                 .font(k.font(k.base + 15, .heavy)).foregroundColor(k.text)
@@ -134,14 +145,52 @@ struct PlayPanel: View {
 
     /// The game being played, chosen right above the start button (owner 2026-12-22: "no need to go to the profile for it").
     /// A game's own copy (a changed profile) is used again when the player comes back to that game.
+    static let gameNote = "همان بازی‌ای را انتخاب کنید که الان بازی می‌کنید؛ اگر بازی اشتباه انتخاب شود، ترجمه و دوبله اشتباه می‌آید."
+
     private var games: some View {
         let now = m.cfg.activeProfile().map { Cfg.s($0, "game") } ?? "gta6"
         let list = m.cfg.builtins().filter { Cfg.games.contains(Cfg.s($0, "game")) }.map { (Cfg.s($0, "game"), Cfg.s($0, "name")) }
         // (1.0.4, owner 2026-12-23: "a drop-down, not so crowded")
         return VStack(alignment: .leading, spacing: 8) {
-            Text("بازی شما").font(k.font(k.base, .bold)).foregroundColor(k.text)
-            Select(options: list, value: now) { m.cfg.playGame($0) }
-                .accessibilityIdentifier("games")
+            HStack {
+                Text("بازی شما").font(k.font(k.base + 2, .heavy)).foregroundColor(k.text)
+                Spacer(minLength: 8)
+                Badge("\(PickSheet.fa(list.count)) بازی")
+            }
+            // (owner 2026-12-24: "a warning above the translation: the wrong game chosen, and the translation comes incomplete")
+            WarnBox(Self.gameNote)
+            Button { pickGame = true } label: {
+                HStack {
+                    Text(list.first { $0.0 == now }?.1 ?? now).font(k.font(k.base + 1, .bold)).foregroundColor(k.text).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundColor(k.accentUi)
+                }
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 54)
+                .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(Kit.brand, lineWidth: 2))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("games")
+            .sheet(isPresented: $pickGame) {
+                PickSheet(title: "بازی شما", unit: "بازی", note: Self.gameNote, options: list, value: now) { id in
+                    pickGame = false
+                    if id != now { m.cfg.playGame(id) }
+                }
+                .environment(\.kit, k).environment(\.layoutDirection, .rightToLeft)
+            }
+            Text("برای دیدن همهٔ بازی‌ها روی نام بازی بزنید و فهرست را پایین بکشید.")
+                .font(k.font(k.base - 2)).foregroundColor(k.muted).fixedSize(horizontal: false, vertical: true)
+            if let w = m.wrongGame, w.asked == now, list.contains(where: { $0.0 == w.game }) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("⚠ " + w.text).font(k.font(k.base, .bold)).foregroundColor(k.warn).fixedSize(horizontal: false, vertical: true)
+                    KButton("انتخاب " + w.name, primary: true) { m.cfg.playGame(w.game) }
+                    KLink("نه، بازی درست انتخاب شده") { m.closeWrongGame() }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(k.warn, lineWidth: 1.5))
+                .accessibilityIdentifier("wrong-game")
+            }
         }
         .padding(.top, 14)
     }
@@ -159,8 +208,8 @@ struct PlayPanel: View {
                 }
                 .foregroundColor(running ? k.text : .white)
                 .frame(maxWidth: .infinity, minHeight: 62)
-                .background(Capsule().fill(running ? AnyShapeStyle(k.panel2) : AnyShapeStyle(Kit.sunset)))
-                .overlay(Capsule().stroke(running ? k.muted : .clear, lineWidth: 1.5))
+                .background(RoundedRectangle(cornerRadius: 12).fill(running ? k.panel2 : Kit.brand))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(running ? k.muted : .clear, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("start")
@@ -208,8 +257,8 @@ struct PlayPanel: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 22).fill(k.panel))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(k.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 14).fill(k.panel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(k.line, lineWidth: 1))
         .contentShape(Rectangle())
         .onTapGesture { changed(!on) }
     }
@@ -286,8 +335,8 @@ struct PlayPanel: View {
             .buttonStyle(.plain)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 22).fill(k.panel))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(k.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 14).fill(k.panel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(k.line, lineWidth: 1))
     }
 
     private func listTvs() {
@@ -307,7 +356,7 @@ struct PlayPanel: View {
     private func glanceLine(_ icon: String, _ key: String, _ value: String, change: @escaping () -> Void) -> some View {
         Button(action: change) {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundColor(k.orange).frame(width: 24)
+                Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundColor(k.accentUi).frame(width: 24)
                 Text(value).font(k.font(k.base)).foregroundColor(k.text).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Chevron()
@@ -326,7 +375,7 @@ struct PlayPanel: View {
         let ls = m.lines.filter { $0.id > clearedAt }.reversed().prefix(30)
         return Box(pad: 14) {
             HStack(spacing: 8) {
-                Circle().fill(k.neon).frame(width: 7, height: 7)
+                Circle().fill(k.live).frame(width: 7, height: 7)
                 LabelText(L("Live translations"))
                 if !m.cfg.bool("live_translations", true) { Badge(L("Paused")) }
                 Spacer()
@@ -418,8 +467,8 @@ struct Stage: View {
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .background(k.stage)
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(k.line, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(k.line, lineWidth: 1))
         .onAppear {
             m.wirePreview()
             guard overlayUrl == nil, let core = m.core else { return }

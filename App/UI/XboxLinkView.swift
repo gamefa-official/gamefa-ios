@@ -127,7 +127,7 @@ struct XboxLinkView: View {
             HStack(spacing: 12) {
                 Text(done ? "✓" : String(n)).font(k.font(k.base, .bold)).foregroundColor(done || open ? .white : k.muted)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(done ? AnyShapeStyle(k.ok) : open ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(k.panel3)))
+                    .background(Circle().fill(done ? AnyShapeStyle(k.ok) : open ? AnyShapeStyle(Kit.brand) : AnyShapeStyle(k.panel3)))
                 Text(title).font(k.font(k.base + 1, .bold)).foregroundColor(open || done ? k.text : k.muted)
                 Spacer()
             }

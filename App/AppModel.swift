@@ -45,6 +45,9 @@ final class AppModel: ObservableObject {
     private var subAsking = false
     /** a newer version is on the site */
     @Published var newVersion = ""
+    /** 1.0.6 (owner 2026-12-24): the game the server hears from the player's own lines, when another one is chosen */
+    @Published var wrongGame: WrongGame?
+    private var wrongClosed = Set<String>()
     /** bumped when the settings change (the screens read them from cfg) */
     @Published var rev = 0
     /** the screen shown: one of the bottom bar's, or one of More's (with a way back to More) */
@@ -256,6 +259,17 @@ final class AppModel: ObservableObject {
         cfg.put("theme", dark ? "dark" : "light", now: true)
     }
 
+    /** What the server says of the game, looked at every second while translating. */
+    private func lookAtGame() {
+        let w = WrongGame.read(gtrWrongGame()).flatMap { wrongClosed.contains($0.id) ? nil : $0 }
+        if w != wrongGame { wrongGame = w }
+    }
+
+    func closeWrongGame() {
+        if let w = wrongGame { wrongClosed.insert(w.id) }
+        wrongGame = nil
+    }
+
     /** More's screens, with their names */
     static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک")]
     static let screens: Set<String> = Set(["home", "source", "show", "more"] + moreScreens.map { $0.0 })
@@ -366,6 +380,7 @@ final class AppModel: ObservableObject {
         ticks += 1
         if ticks % 3 == 0 { watchTvs() }
         watchSub()
+        lookAtGame()
         // (Gamefa: once a minute while translating, the version and what the dub did)
         if ticks % 60 == 0 && state == .reading && !Gamefa.token.isEmpty {
             let b: [String: Any] = ["key": Gamefa.token, "platform": "ios", "v": Gamefa.version, "device": Gamefa.device(), "seconds": 60, "dub": Dub.shared.status,

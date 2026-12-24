@@ -123,7 +123,7 @@ struct LiveFull: View {
         Button(action: action) {
             Text(s).font(.system(size: k.base, weight: .bold)).foregroundColor(.white)
                 .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
-                .background(Capsule().fill(on ? AnyShapeStyle(Kit.sunset) : AnyShapeStyle(Color.white.opacity(0.2))))
+                .background(RoundedRectangle(cornerRadius: 9).fill(on ? Kit.brand : Color.white.opacity(0.2)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

@@ -39,7 +39,11 @@ struct SectionTitle: View {
     init(_ t: String) { text = t }
 
     var body: some View {
-        Text(text).font(k.font(k.base + 2.5, .heavy)).foregroundColor(k.text)
+        // (Gamefa's red mark before a heading)
+        HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 2).fill(Kit.brand).frame(width: 4, height: 18)
+            Text(text).font(k.font(k.base + 2.5, .heavy)).foregroundColor(k.text)
+        }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 20).padding(.bottom, 10)
     }
@@ -58,8 +62,8 @@ struct Box<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(pad)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22).fill(fill ?? AnyShapeStyle(k.panel)))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(border ?? k.line, lineWidth: borderWidth))
+            .background(RoundedRectangle(cornerRadius: 14).fill(fill ?? AnyShapeStyle(k.panel)))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(border ?? k.line, lineWidth: borderWidth))
     }
 }
 
@@ -77,19 +81,18 @@ struct Segmented: View {
                 Button {
                     if !on { changed(o.0) }
                 } label: {
-                    Text(o.1).font(k.font(k.base - 1, .bold)).foregroundColor(on ? k.text : k.muted)
+                    Text(o.1).font(k.font(k.base - 1, .bold)).foregroundColor(on ? .white : k.muted)
                         .lineLimit(2).multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, minHeight: 42)
-                        .background(Capsule().fill(on ? k.panel3 : Color.clear))
-                        .overlay(Capsule().stroke(on ? k.accentUi : Color.clear, lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 8).fill(on ? Kit.brand : Color.clear))
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(4)
-        .background(Capsule().fill(k.panel))
-        .overlay(Capsule().stroke(k.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(k.line, lineWidth: 1))
     }
 }
 
@@ -141,6 +144,6 @@ struct IconChip: View {
     var body: some View {
         Image(systemName: name).font(.system(size: size * 0.45, weight: .semibold)).foregroundColor(color)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: 14).fill(color.opacity(0.16)))
+            .background(RoundedRectangle(cornerRadius: 10).fill(color.opacity(0.14)))
     }
 }
