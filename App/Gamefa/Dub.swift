@@ -167,10 +167,15 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    /// Far behind, the oldest line waiting is not said; only when it is really late, not because more came while a long one was
+    /// playing (F226, support #1547; Android's DubMore.leaveOut). [waiting]: the lines in the queue, this one too.
+    nonisolated static func leaveOut(_ waiting: Int, _ behind: TimeInterval, _ kind: Kind) -> Bool {
+        behind > kind.late || (waiting > 2 && behind > 6) || waiting > 6
+    }
+
     private func next() {
         while player == nil, let p = queue.first {
-            // (far behind: the oldest are not said at all)
-            if p.failed || queue.count > 3 || Date().timeIntervalSince(p.at) > p.kind.late {
+            if p.failed || Dub.leaveOut(queue.count, Date().timeIntervalSince(p.at), p.kind) {
                 queue.removeFirst()
                 continue
             }

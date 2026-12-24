@@ -1,4 +1,4 @@
-// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 1438d29bfa7b2eaa345a77f5e7745f046e19ded933f9bf40c96a05a09b9ea17d): don't edit by hand
+// Made by tools/legacy-tv-page/build.mjs from web/tv.html and web/common.js (sha256 8ce4de4f884080fb7c57c4accfd4338e2dd83cda4755a33f65dad49c4aef93d3): don't edit by hand
 var _excluded = ["tail"];
 function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
 function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
@@ -482,8 +482,13 @@ window.AS = function () {
       y = D.at[1] * H,
       w = D.at[2] * W,
       h = D.at[3] * H;
+    if (D.look === "answers") {
+      renderAnswers(root, D, x, w, H);
+      return;
+    }
     var line = D.look === "line",
-      panel = D.look === "panel",
+      cover = D.look === "cover",
+      panel = cover || D.look === "panel",
       card = D.look === "card";
     var d = document.createElement("div");
     Object.assign(d.style, {
@@ -493,7 +498,7 @@ window.AS = function () {
       width: "".concat(w.toFixed(1), "px"),
       boxSizing: "border-box",
       padding: panel ? "".concat((0.03 * H).toFixed(1), "px ").concat((0.02 * W).toFixed(1), "px") : "0",
-      background: panel ? "rgba(10,13,20,0.84)" : "none",
+      background: cover ? "rgba(13,13,16,0.965)" : panel ? "rgba(10,13,20,0.84)" : "none",
       borderRadius: panel ? "".concat((0.008 * H).toFixed(1), "px") : "0",
       direction: dir(),
       textAlign: line ? "center" : rtl() ? "right" : "left",
@@ -516,6 +521,41 @@ window.AS = function () {
     if (D.look === "page" && D.doc.length > 1) {
       var at = Math.max(y, Math.min(D.doc[1].top * H - d.offsetHeight * 0.4, y + h - d.offsetHeight));
       d.style.top = "".concat(at.toFixed(1), "px");
+    }
+  }
+  function renderAnswers(root, D, x, w, H) {
+    var low = 0;
+    var _iterator2 = _createForOfIteratorHelper(D.doc),
+      _step2;
+    try {
+      for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
+        var b = _step2.value;
+        var d = document.createElement("div");
+        Object.assign(d.style, {
+          position: "absolute",
+          left: "".concat(x.toFixed(1), "px"),
+          width: "".concat(w.toFixed(1), "px"),
+          direction: dir(),
+          textAlign: "right",
+          fontFamily: "\"Tajawal\", ".concat(fonts()),
+          fontWeight: "500",
+          fontSize: "".concat((0.028 * H).toFixed(1), "px"),
+          lineHeight: "1.3",
+          color: "#f3d36b",
+          textShadow: "0 0 3px #000, 0 0 3px #000, 0 0 5px #000, 0 1px 3px #000, 0 0 12px rgba(0,0,0,0.85)",
+          unicodeBidi: "plaintext",
+          pointerEvents: "none"
+        });
+        d.innerHTML = b.t.map(esc).join(" ");
+        root.appendChild(d);
+        var top = Math.max((b.top + b.bottom) / 2 * H - 0.0182 * H, low);
+        d.style.top = "".concat(top.toFixed(1), "px");
+        low = top + d.offsetHeight;
+      }
+    } catch (err) {
+      _iterator2.e(err);
+    } finally {
+      _iterator2.f();
     }
   }
   function renderHelp(root, Hb) {
@@ -721,11 +761,11 @@ window.AS = function () {
   }
   var PHONE_ROWS = {};
   function phoneButtons(root, P, W, H) {
-    var _iterator2 = _createForOfIteratorHelper(P.buttons || []),
-      _step2;
+    var _iterator3 = _createForOfIteratorHelper(P.buttons || []),
+      _step3;
     try {
-      for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
-        var b = _step2.value;
+      for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+        var b = _step3.value;
         var key = b.en || b.ar;
         var was = PHONE_BUTTON_AT[key];
         var near = was && Math.abs(was[0] - b.rect[0]) < 0.006 && Math.abs(was[1] - b.rect[1]) < 0.01 && Math.abs(was[3] - b.rect[3]) < 0.006;
@@ -768,9 +808,9 @@ window.AS = function () {
         root.appendChild(d);
       }
     } catch (err) {
-      _iterator2.e(err);
+      _iterator3.e(err);
     } finally {
-      _iterator2.f();
+      _iterator3.f();
     }
   }
   var COLOUR_FONT;
@@ -964,11 +1004,11 @@ window.AS = function () {
     };
     var lastBubble = null;
     var tailed = [];
-    var _iterator3 = _createForOfIteratorHelper(items),
-      _step3;
+    var _iterator4 = _createForOfIteratorHelper(items),
+      _step4;
     try {
-      for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
-        var it = _step3.value;
+      for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
+        var it = _step4.value;
         var kindIcon = /^card/.test(it.k) ? "pin" : /^contact/.test(it.k) || /^@/.test(it.en || "") ? "person" : "news";
         if ((it.k === "link" || it.k === "card" || it.k === "contact") && lastBubble) {
           embed(lastBubble, kindIcon, it.text);
@@ -1047,11 +1087,11 @@ window.AS = function () {
         var words = el(_d, {});
         emojiText(words, it.text);
         var alone = !it.text;
-        var _iterator4 = _createForOfIteratorHelper(it.emojis || []),
-          _step4;
+        var _iterator5 = _createForOfIteratorHelper(it.emojis || []),
+          _step5;
         try {
-          for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
-            var em = _step4.value;
+          for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
+            var em = _step5.value;
             var big = alone ? "1.6em" : "1.1em";
             if (em.ch && colourEmojiFont()) {
               el(words, {
@@ -1074,15 +1114,15 @@ window.AS = function () {
             }
           }
         } catch (err) {
-          _iterator4.e(err);
+          _iterator5.e(err);
         } finally {
-          _iterator4.f();
+          _iterator5.f();
         }
       }
     } catch (err) {
-      _iterator3.e(err);
+      _iterator4.e(err);
     } finally {
-      _iterator3.f();
+      _iterator4.f();
     }
     for (var i = 0; i < 12 && list.scrollHeight > list.clientHeight + 1; i++) {
       fs *= 0.94;
@@ -1255,20 +1295,20 @@ window.AS = function () {
       var prevY = PHONE_SCROLL.y[chatId] || {};
       var nowY = {};
       var shifts = [];
-      var _iterator5 = _createForOfIteratorHelper(P.pieces),
-        _step5;
+      var _iterator6 = _createForOfIteratorHelper(P.pieces),
+        _step6;
       try {
-        for (_iterator5.s(); !(_step5 = _iterator5.n()).done;) {
-          var p = _step5.value;
+        for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
+          var p = _step6.value;
           if (p.title) continue;
           var _k = (p.name || "") + "|" + p.ar;
           nowY[_k] = p.rect[1] * H;
           if (_k in prevY) shifts.push(nowY[_k] - prevY[_k]);
         }
       } catch (err) {
-        _iterator5.e(err);
+        _iterator6.e(err);
       } finally {
-        _iterator5.f();
+        _iterator6.f();
       }
       PHONE_SCROLL.y[chatId] = nowY;
       shifts.sort(function (a, b) {
@@ -1406,18 +1446,18 @@ window.AS = function () {
       return [u[0] * qw, u[1] * qh, u[2] * qw, u[3] * qh];
     }) : [];
     if (Q) {
-      var _iterator6 = _createForOfIteratorHelper(photoFlat),
-        _step6;
+      var _iterator7 = _createForOfIteratorHelper(photoFlat),
+        _step7;
       try {
-        for (_iterator6.s(); !(_step6 = _iterator6.n()).done;) {
-          var ph = _step6.value;
+        for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
+          var ph = _step7.value;
           var best = null,
             bestD = Infinity;
-          var _iterator7 = _createForOfIteratorHelper(P.pieces),
-            _step7;
+          var _iterator8 = _createForOfIteratorHelper(P.pieces),
+            _step8;
           try {
-            for (_iterator7.s(); !(_step7 = _iterator7.n()).done;) {
-              var _p = _step7.value;
+            for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
+              var _p = _step8.value;
               if (_p.title || _p.label) continue;
               var ty = _p.rect[1] * H,
                 _tb = (_p.rect[1] + _p.rect[3]) * H;
@@ -1432,9 +1472,9 @@ window.AS = function () {
               }
             }
           } catch (err) {
-            _iterator7.e(err);
+            _iterator8.e(err);
           } finally {
-            _iterator7.f();
+            _iterator8.f();
           }
           if (best) {
             ph.owner = best;
@@ -1447,9 +1487,9 @@ window.AS = function () {
           }
         }
       } catch (err) {
-        _iterator6.e(err);
+        _iterator7.e(err);
       } finally {
-        _iterator6.f();
+        _iterator7.f();
       }
     }
     var isOwn = function isOwn(p) {
@@ -1457,19 +1497,19 @@ window.AS = function () {
       return m ? parseInt(m[3], 16) - parseInt(m[1], 16) > 14 : !!p.end;
     };
     if (Q) {
-      var _iterator8 = _createForOfIteratorHelper(P.pieces),
-        _step8;
+      var _iterator9 = _createForOfIteratorHelper(P.pieces),
+        _step9;
       try {
-        for (_iterator8.s(); !(_step8 = _iterator8.n()).done;) {
-          var _p2 = _step8.value;
+        for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
+          var _p2 = _step9.value;
           if (_p2.title || _p2.label) continue;
           var _b = _p2.box || [_p2.rect[0] * W - 0.7 * fs, 0, _p2.rect[2] * W + 1.4 * fs, 0];
           if (!isOwn(_p2)) margins.left = margins.left == null ? _b[0] : Math.min(margins.left, _b[0]);
         }
       } catch (err) {
-        _iterator8.e(err);
+        _iterator9.e(err);
       } finally {
-        _iterator8.f();
+        _iterator9.f();
       }
       if (margins.left != null) margins.left = Math.max(0.3 * pad, margins.left);
     }
@@ -1529,17 +1569,17 @@ window.AS = function () {
         h.hist.push((p.label ? "L" : "B") + p.ar + "\x01" + (p.name || ""));
         if (h.hist.length > 10) h.hist.shift();
         var tally = {};
-        var _iterator9 = _createForOfIteratorHelper(h.hist),
-          _step9;
+        var _iterator0 = _createForOfIteratorHelper(h.hist),
+          _step0;
         try {
-          for (_iterator9.s(); !(_step9 = _iterator9.n()).done;) {
-            var _k5 = _step9.value;
+          for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
+            var _k5 = _step0.value;
             tally[_k5] = (tally[_k5] || 0) + 1;
           }
         } catch (err) {
-          _iterator9.e(err);
+          _iterator0.e(err);
         } finally {
-          _iterator9.f();
+          _iterator0.f();
         }
         var cur = (h.label ? "L" : "B") + h.ar + "\x01" + h.name;
         var best = cur;
@@ -1565,11 +1605,11 @@ window.AS = function () {
         return h.p;
       });
       var nowH = Date.now();
-      var _iterator0 = _createForOfIteratorHelper(held),
-        _step0;
+      var _iterator1 = _createForOfIteratorHelper(held),
+        _step1;
       try {
         var _loop = function _loop() {
-          var h = _step0.value;
+          var h = _step1.value;
           if (!h.seen && h.p && nowH - h.at < 700) {
             var _ty = h.p.rect[1] * H,
               _tb2 = (h.p.rect[1] + h.p.rect[3]) * H;
@@ -1579,13 +1619,13 @@ window.AS = function () {
           }
           h.seen = false;
         };
-        for (_iterator0.s(); !(_step0 = _iterator0.n()).done;) {
+        for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
           _loop();
         }
       } catch (err) {
-        _iterator0.e(err);
+        _iterator1.e(err);
       } finally {
-        _iterator0.f();
+        _iterator1.f();
       }
       for (var i = held.length - 1; i >= 0; i--) if (nowH - held[i].at > 3000) held.splice(i, 1);
       pieces.sort(function (a, b) {
@@ -1613,20 +1653,20 @@ window.AS = function () {
         _ret = _loop2();
         if (_ret === 0) continue;
       }
-      var _iterator1 = _createForOfIteratorHelper(pieces),
-        _step1;
+      var _iterator10 = _createForOfIteratorHelper(pieces),
+        _step10;
       try {
-        for (_iterator1.s(); !(_step1 = _iterator1.n()).done;) {
-          var _p3 = _step1.value;
+        for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
+          var _p3 = _step10.value;
           if (_p3.name || _p3.label) PHONE_ROWS[rowKey(_p3)] = {
             p: _p3,
             at: nowT
           };
         }
       } catch (err) {
-        _iterator1.e(err);
+        _iterator10.e(err);
       } finally {
-        _iterator1.f();
+        _iterator10.f();
       }
       pieces.sort(function (a, b) {
         return a.rect[1] - b.rect[1];
@@ -1640,13 +1680,13 @@ window.AS = function () {
       var msgs = pieces.filter(function (p) {
         return !p.title && !p.label;
       });
-      var _iterator10 = _createForOfIteratorHelper(pieces.filter(function (p) {
+      var _iterator11 = _createForOfIteratorHelper(pieces.filter(function (p) {
           return !p.title;
         })),
-        _step10;
+        _step11;
       try {
         var _loop3 = function _loop3() {
-          var c = _step10.value;
+          var c = _step11.value;
           if (!latin(c.ar)) return 1;
           var above = msgs.filter(function (m) {
             return m !== c && !latin(m.ar) && (m.rect[1] + m.rect[3]) * H <= c.rect[1] * H + 0.2 * fs;
@@ -1659,20 +1699,20 @@ window.AS = function () {
             known.add(c.ar);
           }
         };
-        for (_iterator10.s(); !(_step10 = _iterator10.n()).done;) {
+        for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
           if (_loop3()) continue;
         }
       } catch (err) {
-        _iterator10.e(err);
+        _iterator11.e(err);
       } finally {
-        _iterator10.f();
+        _iterator11.f();
       }
     }
-    var _iterator11 = _createForOfIteratorHelper(pieces),
-      _step11;
+    var _iterator12 = _createForOfIteratorHelper(pieces),
+      _step12;
     try {
-      for (_iterator11.s(); !(_step11 = _iterator11.n()).done;) {
-        var _p4 = _step11.value;
+      for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
+        var _p4 = _step12.value;
         if (!_p4.ar && !(P.list && (_p4.name || _p4.avatar))) continue;
         if (P.list && Q) {
           var _d3 = document.createElement("div");
@@ -1888,11 +1928,11 @@ window.AS = function () {
           var bpx = 0.7 * fs,
             bpy = 0.4 * fs;
           var _bx = _p4.box ? _p4.box.slice() : [_p4.rect[0] * W - bpx, _p4.rect[1] * H - bpy, _p4.rect[2] * W + 2 * bpx, _p4.rect[3] * H + 2 * bpy];
-          var _iterator17 = _createForOfIteratorHelper(photoFlat),
-            _step17;
+          var _iterator18 = _createForOfIteratorHelper(photoFlat),
+            _step18;
           try {
-            for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
-              var _ph2 = _step17.value;
+            for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) {
+              var _ph2 = _step18.value;
               if (_ph2.owner === _p4) {
                 var _ref17 = [Math.min(_bx[0], _ph2[0] - 0.4 * fs), Math.max(_bx[0] + _bx[2], _ph2[0] + _ph2[2] + 0.4 * fs)],
                   x0 = _ref17[0],
@@ -1903,17 +1943,17 @@ window.AS = function () {
               }
             }
           } catch (err) {
-            _iterator17.e(err);
+            _iterator18.e(err);
           } finally {
-            _iterator17.f();
+            _iterator18.f();
           }
-          var _iterator18 = _createForOfIteratorHelper(cardOf),
-            _step18;
+          var _iterator19 = _createForOfIteratorHelper(cardOf),
+            _step19;
           try {
-            for (_iterator18.s(); !(_step18 = _iterator18.n()).done;) {
-              var _step18$value = _slicedToArray(_step18.value, 2),
-                _c = _step18$value[0],
-                owner = _step18$value[1];
+            for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
+              var _step19$value = _slicedToArray(_step19.value, 2),
+                _c = _step19$value[0],
+                owner = _step19$value[1];
               if (owner !== _p4) continue;
               var cb = [_c.rect[0] * W - 0.9 * fs, _c.rect[1] * H - 0.55 * fs, _c.rect[2] * W + 1.8 * fs, _c.rect[3] * H + 1.1 * fs];
               var _ref18 = [Math.min(_bx[0], cb[0] - 0.5 * fs), Math.max(_bx[0] + _bx[2], cb[0] + cb[2] + 0.5 * fs)],
@@ -1924,9 +1964,9 @@ window.AS = function () {
               _c.cardBox = cb;
             }
           } catch (err) {
-            _iterator18.e(err);
+            _iterator19.e(err);
           } finally {
-            _iterator18.f();
+            _iterator19.f();
           }
           _bx[0] = Math.max(0.3 * pad, _bx[0]);
           if (_bx[0] + _bx[2] > colW - 0.3 * pad) _bx[2] = colW - 0.3 * pad - _bx[0];
@@ -1987,16 +2027,16 @@ window.AS = function () {
         below = top + _d5.offsetHeight;
       }
     } catch (err) {
-      _iterator11.e(err);
+      _iterator12.e(err);
     } finally {
-      _iterator11.f();
+      _iterator12.f();
     }
-    var _iterator12 = _createForOfIteratorHelper(cardOf),
-      _step12;
+    var _iterator13 = _createForOfIteratorHelper(cardOf),
+      _step13;
     try {
       var _loop5 = function _loop5() {
-        var _step12$value = _slicedToArray(_step12.value, 1),
-          c = _step12$value[0];
+        var _step13$value = _slicedToArray(_step13.value, 1),
+          c = _step13$value[0];
         if (!c.cardBox) return 1;
         var cb = holdBox(chatId + "|card|" + c.ar, c.cardBox, colW);
         var card = document.createElement("div");
@@ -2032,23 +2072,23 @@ window.AS = function () {
         panel.appendChild(card);
         put(card, x + cb[0], panelTop + cb[1]);
       };
-      for (_iterator12.s(); !(_step12 = _iterator12.n()).done;) {
+      for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
         if (_loop5()) continue;
       }
     } catch (err) {
-      _iterator12.e(err);
+      _iterator13.e(err);
     } finally {
-      _iterator12.f();
+      _iterator13.f();
     }
     if (Q) {
       var otherBgP = (P.pieces.find(function (p) {
         return !p.title && !p.label && !isOwn(p);
       }) || {}).bg || P.screen_bg || "#f4f4f6";
-      var _iterator13 = _createForOfIteratorHelper(photoFlat),
-        _step13;
+      var _iterator14 = _createForOfIteratorHelper(photoFlat),
+        _step14;
       try {
-        for (_iterator13.s(); !(_step13 = _iterator13.n()).done;) {
-          var _ph = _step13.value;
+        for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
+          var _ph = _step14.value;
           if (_ph.taken) continue;
           var m = 0.45 * fs;
           var _kept = holdBox(nearKey(chatId + "|photo", _ph, colW), _ph.slice(0, 4), colW);
@@ -2070,9 +2110,9 @@ window.AS = function () {
           put(bub, x + _ph[0] - m, panelTop + _ph[1] - m);
         }
       } catch (err) {
-        _iterator13.e(err);
+        _iterator14.e(err);
       } finally {
-        _iterator13.f();
+        _iterator14.f();
       }
     }
     if (Q && !P.list) {
@@ -2088,11 +2128,11 @@ window.AS = function () {
       var otherBg = (P.pieces.find(function (p) {
         return !p.title && !p.label && !isOwn(p);
       }) || {}).bg || P.screen_bg || "#f4f4f6";
-      var _iterator14 = _createForOfIteratorHelper(P.stickers),
-        _step14;
+      var _iterator15 = _createForOfIteratorHelper(P.stickers),
+        _step15;
       try {
         var _loop4 = function _loop4() {
-          var st = _step14.value;
+          var st = _step15.value;
           var u = st.uv;
           var sy1 = u[1] * qh,
             sy2 = (u[1] + u[3]) * qh;
@@ -2123,13 +2163,13 @@ window.AS = function () {
           panel.appendChild(bub);
           put(bub, x + sx0 - padS, panelTop + sy0 - padS);
         };
-        for (_iterator14.s(); !(_step14 = _iterator14.n()).done;) {
+        for (_iterator15.s(); !(_step15 = _iterator15.n()).done;) {
           if (_loop4()) continue;
         }
       } catch (err) {
-        _iterator14.e(err);
+        _iterator15.e(err);
       } finally {
-        _iterator14.f();
+        _iterator15.f();
       }
     }
     if (fitList.length) {
@@ -2150,11 +2190,11 @@ window.AS = function () {
         })) size = up;
       }
       var own = new Map();
-      var _iterator15 = _createForOfIteratorHelper(measured),
-        _step15;
+      var _iterator16 = _createForOfIteratorHelper(measured),
+        _step16;
       try {
-        for (_iterator15.s(); !(_step15 = _iterator15.n()).done;) {
-          var d = _step15.value;
+        for (_iterator16.s(); !(_step16 = _iterator16.n()).done;) {
+          var d = _step16.value;
           if (fits(d, size)) continue;
           var lo = fs * 0.4,
             hi = size;
@@ -2165,22 +2205,22 @@ window.AS = function () {
           if (lo >= floor) size = lo;else own.set(d, lo);
         }
       } catch (err) {
-        _iterator15.e(err);
-      } finally {
-        _iterator15.f();
-      }
-      PHONE_SIZE[chatId] = size;
-      var _iterator16 = _createForOfIteratorHelper(fitList),
-        _step16;
-      try {
-        for (_iterator16.s(); !(_step16 = _iterator16.n()).done;) {
-          var _d2 = _step16.value;
-          _d2.style.fontSize = "".concat(own.has(_d2) && own.get(_d2) < size ? own.get(_d2) : size, "px");
-        }
-      } catch (err) {
         _iterator16.e(err);
       } finally {
         _iterator16.f();
+      }
+      PHONE_SIZE[chatId] = size;
+      var _iterator17 = _createForOfIteratorHelper(fitList),
+        _step17;
+      try {
+        for (_iterator17.s(); !(_step17 = _iterator17.n()).done;) {
+          var _d2 = _step17.value;
+          _d2.style.fontSize = "".concat(own.has(_d2) && own.get(_d2) < size ? own.get(_d2) : size, "px");
+        }
+      } catch (err) {
+        _iterator17.e(err);
+      } finally {
+        _iterator17.f();
       }
     }
     var over = (below - panelTop + pad) / th;
@@ -2327,11 +2367,11 @@ window.AS = function () {
         lineHeight: "1.2"
       }, c.title_ar || c.title_en));
       card.appendChild(head);
-      var _iterator19 = _createForOfIteratorHelper(c.sub || []),
-        _step19;
+      var _iterator20 = _createForOfIteratorHelper(c.sub || []),
+        _step20;
       try {
-        for (_iterator19.s(); !(_step19 = _iterator19.n()).done;) {
-          var s = _step19.value;
+        for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
+          var s = _step20.value;
           var sh = (s.h || c.text_h || c.title_h) * H;
           var line = el({
             display: "flex",
@@ -2347,9 +2387,9 @@ window.AS = function () {
           card.appendChild(line);
         }
       } catch (err) {
-        _iterator19.e(err);
+        _iterator20.e(err);
       } finally {
-        _iterator19.f();
+        _iterator20.f();
       }
       if (c.text_en) card.appendChild(el({
         fontSize: "".concat(xh * 1.25, "px"),
@@ -2378,17 +2418,17 @@ window.AS = function () {
             gap: "".concat(rh * 0.45, "px"),
             direction: "ltr"
           });
-          var _iterator20 = _createForOfIteratorHelper(r.value_icons),
-            _step20;
+          var _iterator21 = _createForOfIteratorHelper(r.value_icons),
+            _step21;
           try {
-            for (_iterator20.s(); !(_step20 = _iterator20.n()).done;) {
-              var src = _step20.value;
+            for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
+              var src = _step21.value;
               icons.appendChild(img(src, 0, rh * 1.3));
             }
           } catch (err) {
-            _iterator20.e(err);
+            _iterator21.e(err);
           } finally {
-            _iterator20.f();
+            _iterator21.f();
           }
           row.appendChild(icons);
         } else if (r.value_en) row.appendChild(el({
@@ -2426,11 +2466,11 @@ window.AS = function () {
           h: (y1 - y0) * H + 2 * gap
         });
       }
-      var _iterator21 = _createForOfIteratorHelper(L.labels || []),
-        _step21;
+      var _iterator22 = _createForOfIteratorHelper(L.labels || []),
+        _step22;
       try {
-        for (_iterator21.s(); !(_step21 = _iterator21.n()).done;) {
-          var lb = _step21.value;
+        for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
+          var lb = _step22.value;
           avoid.push({
             x: lb.rect.x * W,
             y: lb.rect.y * H,
@@ -2439,15 +2479,15 @@ window.AS = function () {
           });
         }
       } catch (err) {
-        _iterator21.e(err);
+        _iterator22.e(err);
       } finally {
-        _iterator21.f();
+        _iterator22.f();
       }
-      var _iterator22 = _createForOfIteratorHelper(L.menu || []),
-        _step22;
+      var _iterator23 = _createForOfIteratorHelper(L.menu || []),
+        _step23;
       try {
-        for (_iterator22.s(); !(_step22 = _iterator22.n()).done;) {
-          var m = _step22.value;
+        for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
+          var m = _step23.value;
           if (m.rect.x < 0.3) avoid.push({
             x: 0,
             y: m.rect.y * H,
@@ -2456,9 +2496,9 @@ window.AS = function () {
           });
         }
       } catch (err) {
-        _iterator22.e(err);
+        _iterator23.e(err);
       } finally {
-        _iterator22.f();
+        _iterator23.f();
       }
       var free = function free(x, y) {
         return x >= 0 && y >= 0 && x + cw <= W && y + ch <= H && !avoid.some(function (a) {
@@ -2481,11 +2521,11 @@ window.AS = function () {
         above();
       }
     };
-    var _iterator23 = _createForOfIteratorHelper(L.labels || []),
-      _step23;
+    var _iterator24 = _createForOfIteratorHelper(L.labels || []),
+      _step24;
     try {
       var _loop7 = function _loop7() {
-        var lb = _step23.value;
+        var lb = _step24.value;
         var h = lb.rect.h * H;
         var tab = mk({
           left: "".concat(lb.rect.x * W, "px"),
@@ -2515,19 +2555,19 @@ window.AS = function () {
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
         setTimeout(fit, 400);
       };
-      for (_iterator23.s(); !(_step23 = _iterator23.n()).done;) {
+      for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
         _loop7();
       }
     } catch (err) {
-      _iterator23.e(err);
+      _iterator24.e(err);
     } finally {
-      _iterator23.f();
+      _iterator24.f();
     }
-    var _iterator24 = _createForOfIteratorHelper(L.menu || []),
-      _step24;
+    var _iterator25 = _createForOfIteratorHelper(L.menu || []),
+      _step25;
     try {
-      for (_iterator24.s(); !(_step24 = _iterator24.n()).done;) {
-        var m = _step24.value;
+      for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
+        var m = _step25.value;
         if (!m.ar) continue;
         var _lh = m.line_h * H;
         if (m.align || m.font || m.size || m.weight || m.shadow || m.outline || m.wrap) {
@@ -2582,15 +2622,15 @@ window.AS = function () {
         }, "<span>".concat(withIcons(m.ar, m.icons), "</span>"));
       }
     } catch (err) {
-      _iterator24.e(err);
+      _iterator25.e(err);
     } finally {
-      _iterator24.f();
+      _iterator25.f();
     }
-    var _iterator25 = _createForOfIteratorHelper(L.cards || []),
-      _step25;
+    var _iterator26 = _createForOfIteratorHelper(L.cards || []),
+      _step26;
     try {
-      for (_iterator25.s(); !(_step25 = _iterator25.n()).done;) {
-        var c = _step25.value;
+      for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
+        var c = _step26.value;
         if (c.twin) {
           twinCard(c);
           continue;
@@ -2653,9 +2693,9 @@ window.AS = function () {
         }
       }
     } catch (err) {
-      _iterator25.e(err);
+      _iterator26.e(err);
     } finally {
-      _iterator25.f();
+      _iterator26.f();
     }
     if (L.player && L.player.ar.length) {
       var p = L.player;
@@ -2711,11 +2751,11 @@ window.AS = function () {
       return b.beside && b.text_rect;
     });
     if (beside) {
-      var _iterator26 = _createForOfIteratorHelper(L.buttons),
-        _step26;
+      var _iterator27 = _createForOfIteratorHelper(L.buttons),
+        _step27;
       try {
-        for (_iterator26.s(); !(_step26 = _iterator26.n()).done;) {
-          var b = _step26.value;
+        for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
+          var b = _step27.value;
           if (!b.ar) continue;
           var capH = b.text_rect.h * H;
           var family = "\"".concat(opts.text_font, "\", ").concat(fonts());
@@ -2739,9 +2779,9 @@ window.AS = function () {
           item.appendChild(label);
         }
       } catch (err) {
-        _iterator26.e(err);
+        _iterator27.e(err);
       } finally {
-        _iterator26.f();
+        _iterator27.f();
       }
     }
     var placed = !beside && L.buttons && L.buttons.length && L.buttons.every(function (b) {
@@ -2755,11 +2795,11 @@ window.AS = function () {
       var stdH = _callSpread(Math.min, Math, _toConsumableArray(order.map(function (b) {
         return b.icon_rect.h;
       })));
-      var _iterator27 = _createForOfIteratorHelper(order),
-        _step27;
+      var _iterator28 = _createForOfIteratorHelper(order),
+        _step28;
       try {
-        for (_iterator27.s(); !(_step27 = _iterator27.n()).done;) {
-          var _b2 = _step27.value;
+        for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
+          var _b2 = _step28.value;
           var _capH = _b2.text_rect.h * H;
           var _family = "\"".concat(opts.text_font, "\", ").concat(fonts());
           var _bfs = _capH * 1.15;
@@ -2786,9 +2826,9 @@ window.AS = function () {
           rooms[rowKey] = iconRight - _item.offsetWidth;
         }
       } catch (err) {
-        _iterator27.e(err);
+        _iterator28.e(err);
       } finally {
-        _iterator27.f();
+        _iterator28.f();
       }
     }
     if (!placed && !beside && L.buttons && L.buttons.length && L.buttons_row) {
@@ -2814,11 +2854,11 @@ window.AS = function () {
         fontSize: "".concat(_bfs2, "px"),
         color: "#ffffff"
       }, "");
-      var _iterator28 = _createForOfIteratorHelper(L.buttons),
-        _step28;
+      var _iterator29 = _createForOfIteratorHelper(L.buttons),
+        _step29;
       try {
-        for (_iterator28.s(); !(_step28 = _iterator28.n()).done;) {
-          var _b3 = _step28.value;
+        for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
+          var _b3 = _step29.value;
           var _item2 = document.createElement("div");
           Object.assign(_item2.style, {
             display: "flex",
@@ -2827,11 +2867,11 @@ window.AS = function () {
             textShadow: shadow(_bfs2)
           });
           var icons = _b3.icon && _b3.icon_rect ? [_b3.icon].concat(_toConsumableArray(_b3.more_icons || [])) : [];
-          var _iterator29 = _createForOfIteratorHelper(icons.reverse()),
-            _step29;
+          var _iterator30 = _createForOfIteratorHelper(icons.reverse()),
+            _step30;
           try {
-            for (_iterator29.s(); !(_step29 = _iterator29.n()).done;) {
-              var src = _step29.value;
+            for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
+              var src = _step30.value;
               var img = document.createElement("img");
               img.src = src;
               Object.assign(img.style, {
@@ -2842,9 +2882,9 @@ window.AS = function () {
               _item2.appendChild(img);
             }
           } catch (err) {
-            _iterator29.e(err);
+            _iterator30.e(err);
           } finally {
-            _iterator29.f();
+            _iterator30.f();
           }
           var _label2 = document.createElement("span");
           _label2.textContent = _b3.ar;
@@ -2852,9 +2892,9 @@ window.AS = function () {
           rowEl.appendChild(_item2);
         }
       } catch (err) {
-        _iterator28.e(err);
+        _iterator29.e(err);
       } finally {
-        _iterator28.f();
+        _iterator29.f();
       }
     }
   }
@@ -3057,18 +3097,18 @@ window.AS = function () {
     }
     var bottom = top - RIDE_GAP * lh;
     if (a.id === lead.id) {
-      var _iterator30 = _createForOfIteratorHelper(areas),
-        _step30;
+      var _iterator31 = _createForOfIteratorHelper(areas),
+        _step31;
       try {
-        for (_iterator30.s(); !(_step30 = _iterator30.n()).done;) {
-          var f = _step30.value;
+        for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
+          var f = _step31.value;
           if (f.id === lead.id || !f.enabled || !fxOf(fxAll, f.id).ride || !has(shown[f.id])) continue;
           bottom -= measure(f, shown[f.id]) + RIDE_GAP * lh;
         }
       } catch (err) {
-        _iterator30.e(err);
+        _iterator31.e(err);
       } finally {
-        _iterator30.f();
+        _iterator31.f();
       }
     }
     return {
@@ -3122,17 +3162,17 @@ window.AS = function () {
     if (!slots.length) return null;
     if (slots.length === 1) return [[slots[0], ev.segments]];
     var parts = [[]];
-    var _iterator31 = _createForOfIteratorHelper(ev.segments),
-      _step31;
+    var _iterator32 = _createForOfIteratorHelper(ev.segments),
+      _step32;
     try {
-      for (_iterator31.s(); !(_step31 = _iterator31.n()).done;) {
-        var sg = _step31.value;
+      for (_iterator32.s(); !(_step32 = _iterator32.n()).done;) {
+        var sg = _step32.value;
         if (sg[0] === "\n" && !sg[1]) parts.push([]);else parts[parts.length - 1].push(sg);
       }
     } catch (err) {
-      _iterator31.e(err);
+      _iterator32.e(err);
     } finally {
-      _iterator31.f();
+      _iterator32.f();
     }
     return parts.length === slots.length ? parts.map(function (p, i) {
       return [slots[i], p];
@@ -3149,17 +3189,17 @@ window.AS = function () {
     };
     st.bottom = Math.min(st.bottom, R.bottom);
     var boxLook = {};
-    var _iterator32 = _createForOfIteratorHelper(BOX_LOOK),
-      _step32;
+    var _iterator33 = _createForOfIteratorHelper(BOX_LOOK),
+      _step33;
     try {
-      for (_iterator32.s(); !(_step32 = _iterator32.n()).done;) {
-        var p = _step32.value;
+      for (_iterator33.s(); !(_step33 = _iterator33.n()).done;) {
+        var p = _step33.value;
         boxLook[p] = box.style[p];
       }
     } catch (err) {
-      _iterator32.e(err);
+      _iterator33.e(err);
     } finally {
-      _iterator32.f();
+      _iterator33.f();
     }
     Object.assign(box.style, {
       background: "transparent",
@@ -3171,20 +3211,20 @@ window.AS = function () {
     });
     var bySlot = {};
     var top = 0;
-    var _iterator33 = _createForOfIteratorHelper(parts),
-      _step33;
+    var _iterator34 = _createForOfIteratorHelper(parts),
+      _step34;
     try {
-      for (_iterator33.s(); !(_step33 = _iterator33.n()).done;) {
-        var _step33$value = _slicedToArray(_step33.value, 2),
-          _slot2 = _step33$value[0],
-          segs = _step33$value[1];
+      for (_iterator34.s(); !(_step34 = _iterator34.n()).done;) {
+        var _step34$value = _slicedToArray(_step34.value, 2),
+          _slot2 = _step34$value[0],
+          segs = _step34$value[1];
         bySlot[_slot2] = segs;
         top = Math.max(top, _slot2);
       }
     } catch (err) {
-      _iterator33.e(err);
+      _iterator34.e(err);
     } finally {
-      _iterator33.f();
+      _iterator34.f();
     }
     var gap = 0.2 * lh;
     box.innerHTML = "";
@@ -3297,31 +3337,31 @@ window.AS = function () {
       }).join("") + "|" + P.W + "x" + P.H + "|" + ev.line_h + "|" + near(tb, 200) + "|" + near(at, 1);
       var was = placed[a.id];
       if (was && was.key === key) {
-        var _iterator34 = _createForOfIteratorHelper(PLACE_KEYS),
-          _step34;
-        try {
-          for (_iterator34.s(); !(_step34 = _iterator34.n()).done;) {
-            var p = _step34.value;
-            box.style[p] = was.style[p];
-          }
-        } catch (err) {
-          _iterator34.e(err);
-        } finally {
-          _iterator34.f();
-        }
-      } else {
-        var style = {};
         var _iterator35 = _createForOfIteratorHelper(PLACE_KEYS),
           _step35;
         try {
           for (_iterator35.s(); !(_step35 = _iterator35.n()).done;) {
-            var _p5 = _step35.value;
-            style[_p5] = box.style[_p5];
+            var p = _step35.value;
+            box.style[p] = was.style[p];
           }
         } catch (err) {
           _iterator35.e(err);
         } finally {
           _iterator35.f();
+        }
+      } else {
+        var style = {};
+        var _iterator36 = _createForOfIteratorHelper(PLACE_KEYS),
+          _step36;
+        try {
+          for (_iterator36.s(); !(_step36 = _iterator36.n()).done;) {
+            var _p5 = _step36.value;
+            style[_p5] = box.style[_p5];
+          }
+        } catch (err) {
+          _iterator36.e(err);
+        } finally {
+          _iterator36.f();
         }
         placed[a.id] = {
           key: key,

@@ -249,6 +249,16 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Dub.key("Leon: Stay behind me.", "re9"), "0e8494a64cb449e12e2c9a9f7d0064d78fa3691b")
     }
 
+    /// F226 (support #1547): in fast talk a line is left out only when it is really late
+    func testFastTalkIsSaid() {
+        XCTAssertFalse(Dub.leaveOut(3, 2.5, .story))
+        XCTAssertFalse(Dub.leaveOut(5, 5.9, .story))
+        XCTAssertTrue(Dub.leaveOut(3, 6.1, .story))
+        XCTAssertFalse(Dub.leaveOut(2, 14, .story))
+        XCTAssertTrue(Dub.leaveOut(1, 15.1, .story))
+        XCTAssertTrue(Dub.leaveOut(7, 0, .story))
+    }
+
     /** F208 (owner 2026-12-23): the dub of everything, only for whoever turns it on; the story first */
     func testMoreDubIsAChoice() {
         XCTAssertEqual(Dub.kind("subtitles", "Jason: Okay.", "gta6"), .story)
