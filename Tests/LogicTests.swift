@@ -299,9 +299,9 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
     }
 
-    /** 1.0.4: eleven games to choose from, each with its own profile in the core; the version shown is the app's own */
+    /** 1.0.7: thirteen games to choose from, each with its own profile in the core; the version shown is the app's own */
     func testNineGames() throws {
-        XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6"])
+        XCTAssertEqual(Cfg.games, ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson"])
         XCTAssertEqual(RootView.versionLabel, Gamefa.version)
     }
 }
