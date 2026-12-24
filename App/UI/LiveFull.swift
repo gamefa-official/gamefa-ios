@@ -31,7 +31,7 @@ struct LiveFull: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if ls.isEmpty {
-                            Text(L("Translations appear here as the game shows text."))
+                            Text(m.state.running ? L("Translations appear here as the game shows text.") : "اول «شروع ترجمه» را بزنید؛ زیرنویس فارسی همین‌جا می‌آید.")
                                 .font(k.font(k.base + 1)).foregroundColor(Kit.c(0x8f84a3))
                                 .multilineTextAlignment(.center).padding(24)
                         }

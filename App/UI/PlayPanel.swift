@@ -195,6 +195,26 @@ struct PlayPanel: View {
         .padding(.top, 14)
     }
 
+    /**
+     * 1.0.6 (owner 2026-12-24: "iPhone users say there is no button for the subtitles full screen without the game's picture"):
+     * it was a small grey icon at the end of the page; in words now, under the start button.
+     */
+    private var fullButtons: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("نمایش تمام‌صفحه").font(k.font(k.base, .bold)).foregroundColor(k.text)
+            KButton("فقط زیرنویس فارسی (بدون تصویر بازی)", icon: Icon.translator) {
+                // (switched off, no line would come to it)
+                if !m.cfg.bool("live_translations", true) { m.cfg.put("live_translations", true) }
+                liveFull = true
+            }
+            .accessibilityIdentifier("full-subtitles")
+            KButton("تصویر بازی با زیرنویس", icon: Icon.fullscreen) { full = true }
+                .accessibilityIdentifier("full-picture")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 14)
+    }
+
     private var startCard: some View {
         VStack(spacing: 0) {
             let running = m.state.running
@@ -220,6 +240,7 @@ struct PlayPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
+            fullButtons
             if m.tvLost {
                 Callout(L("The TV stopped getting translations while VI Translator was in the background.") + " "
                     + L("Keep VI Translator open on this phone while playing: the TV gets the translations from it, and iOS pauses apps in the background."), k.warn)

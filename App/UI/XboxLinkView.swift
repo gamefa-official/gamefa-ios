@@ -13,9 +13,7 @@ struct XboxLinkView: View {
     @State private var web = Prefs.xboxWebPlayer
     @State private var signed = XboxAuth.signedIn
     @State private var saved = XboxConsole.saved
-    @State private var code: XboxAuth.DeviceCode?
-    @State private var codeError: String?
-    @State private var signIn: Task<Void, Never>?
+    @ObservedObject private var signIn = XboxSignIn.shared
     @State private var consoles: [XboxConsole]?
     @State private var listing = false
     @State private var listError: String?
@@ -38,10 +36,11 @@ struct XboxLinkView: View {
                 own
             }
         }
-        .onDisappear {
-            signIn?.cancel()
-            signIn = nil
-            code = nil
+        // (the sign-in goes on when this page is left: XboxSignIn)
+        .onChange(of: signIn.done) { _ in
+            signed = true
+            m.rev += 1
+            listConsoles()
         }
     }
 
@@ -149,7 +148,7 @@ struct XboxLinkView: View {
                 Spacer()
                 KLink(L("Sign out")) { askSignOut = true }
             }
-        } else if let dc = code {
+        } else if let dc = signIn.code {
             VStack(alignment: .leading, spacing: 0) {
                 Muted(L("Go to {url} and enter this code, then sign in with the Microsoft account of your Xbox:", ("url", dc.verificationUri.replacingOccurrences(of: "https://", with: ""))))
                 Text(dc.userCode).font(.system(size: k.base + 12, weight: .bold, design: .monospaced)).foregroundColor(k.text)
@@ -172,15 +171,13 @@ struct XboxLinkView: View {
                 if copied { Muted(L("Copied."), small: true).padding(.top, 6) }
                 Muted(L("Waiting for you to sign in…"), small: true).padding(.top, 8)
                 KLink(L("Cancel")) {
-                    signIn?.cancel()
-                    signIn = nil
-                    code = nil
+                    signIn.cancel()
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 Muted(L("You'll get a short code to enter at microsoft.com/link, on this phone or any other device. No password is typed in this app."))
-                if let e = codeError { Callout(e, k.warn).padding(.top, 8) }
+                if let e = signIn.error { Callout(e, k.warn).padding(.top, 8) }
                 KButton(L("Get a sign-in code"), primary: true) { getCode() }.padding(.top, 10)
                     .accessibilityIdentifier("xbox-get-code")
             }
@@ -188,29 +185,7 @@ struct XboxLinkView: View {
     }
 
     private func getCode() {
-        codeError = nil
-        signIn?.cancel()
-        signIn = Task { @MainActor in
-            do {
-                let dc = try await XboxAuth.requestCode()
-                code = dc
-                let r = await XboxAuth.waitForSignIn(dc)
-                guard !Task.isCancelled, code == dc else { return }
-                code = nil
-                switch r {
-                case .done:
-                    signed = true
-                    m.rev += 1
-                    listConsoles()
-                case let .failed(reason):
-                    codeError = signInError(reason)
-                case .cancelled:
-                    break
-                }
-            } catch {
-                if !Task.isCancelled { codeError = L("Couldn't reach Microsoft: {error}", ("error", XboxAuth.say(error))) }
-            }
-        }
+        signIn.start(refused: signInError) { L("Couldn't reach Microsoft: {error}", ("error", XboxAuth.say($0))) }
     }
 
     /** What Microsoft's reason for ending the code's wait means (RFC 8628's names; others shown as they are). */

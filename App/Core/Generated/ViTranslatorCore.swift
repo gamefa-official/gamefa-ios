@@ -6074,6 +6074,17 @@ public func coreVersion() -> String  {
 })
 }
 /**
+ * Gamefa 1.0.6 (owner 2026-12-24): what the server said with the last translation about the game being played, when it is not
+ * the one chosen: `{game, name, asked, text}` as JSON; empty when it fits.
+ */
+public func gtrWrongGame() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_gtr_wrong_game(uniffiCallStatus
+    )
+})
+}
+/**
  * The languages the game can be translated into.
  */
 public func languages() -> [Language]  {
@@ -6467,6 +6478,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_func_core_version() != 26537) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_func_gtr_wrong_game() != 65328) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_func_languages() != 48246) {
