@@ -125,6 +125,19 @@ final class AppModel: ObservableObject {
         Task { _ = await Gamefa.post(Gamefa.site + "/wp-json/gfapp/v1/logout", ["token": t]) }
     }
 
+    /** This login ended on the site (F219: another phone took its place): its key is forgotten; the login screen says [why]. */
+    func loginEnded(_ why: String) {
+        stop()
+        Gamefa.forget()
+        Sub.forget()
+        loginWhy = why
+        member = false
+        applyMember()
+    }
+
+    /** why the login ended, for the login screen; "" = nothing to say */
+    @Published var loginWhy = ""
+
     private var serverWatch = false
 
     private func applyMember() {
@@ -152,9 +165,10 @@ final class AppModel: ObservableObject {
             }
         }
         Task { @MainActor in
-            if !Gamefa.token.isEmpty, await Gamefa.server("/me?p=ios&v=\(Gamefa.version)&d=\(Gamefa.device())&key=" + Gamefa.token).0 == 403 {
-                Gamefa.forget()
-                member = false
+            if !Gamefa.token.isEmpty {
+                let t = Gamefa.token
+                let (code, j) = await Gamefa.server("/me?p=ios&v=\(Gamefa.version)&d=\(Gamefa.device())&key=" + t)
+                if let why = Sub.gone(code, j), t == Gamefa.token { loginEnded(why) }
             }
             await Sub.ask()
             let (code, j) = await Gamefa.server("/dl/ios.json")

@@ -67,6 +67,16 @@ enum Sub {
         return (code, j)
     }
 
+    /**
+     * 1.0.9 (F219: "a member who is logged in, why does it say log in?"): the server's word that this login has ended (another
+     * phone took its place; gtr 0.74.0 says why); nil: it said nothing of the kind (the CDN's own 403 page too).
+     */
+    static func gone(_ code: Int, _ j: [String: Any]) -> String? {
+        guard code == 403, !j.isEmpty else { return nil }
+        if let t = (j["gone"] as? [String: Any])?["text"] as? String, !t.isEmpty { return t }
+        return "ورود شما روی این دستگاه تمام شده است. دوباره با همان حساب گیمفا وارد شوید."
+    }
+
     static func heard(_ code: Int, _ j: [String: Any]) {
         if let s = of(code, j, now) { state = s }
     }
@@ -230,6 +240,8 @@ struct SubPanel: View {
     @Environment(\.kit) var k
     @Environment(\.openURL) var openURL
     @State private var answer: [String: Any]?
+    /** this login has ended: why (Sub.gone) */
+    @State private var gone: String?
     @State private var plan = "m12"
     @State private var payTo = 0
     @State private var way = ""
@@ -265,6 +277,10 @@ struct SubPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+          if let gone {
+            Box { H3(gone) }
+            KButton("ورود دوباره", primary: true) { m.loginEnded("") }
+          } else {
             status
             // (owner 2026-12-23: "once it is active: no card numbers and no receipt until it ends; only the dates")
             if answer != nil, Sub.state.open, !Sub.state.waiting, !running {
@@ -274,6 +290,7 @@ struct SubPanel: View {
             if let u = Sub.telegram(answer ?? [:]) { KButton("پشتیبانی تلگرامی (فقط اشتراک)") { openURL(u) } }
             KButton(busy ? "در حال گرفتن…" : "تازه کردن") { Task { await load() } }.disabled(busy)
             if !running { pays }
+          }
         }
         .padding(.top, 8)
         .task { await load() }
@@ -311,7 +328,7 @@ struct SubPanel: View {
                     }
                     .padding(.vertical, 4)
                 }
-                Muted("با همین حساب روی یک موبایل و یک کامپیوتر کار می‌کند. بعد از پایان اشتراک، خرید دوباره همین‌جا باز می‌شود.", small: true)
+                Muted("با همین حساب روی یک موبایل، یک کامپیوتر و یک تلویزیون (برنامهٔ گیمفا بدون گوشی) کار می‌کند. بعد از پایان اشتراک، خرید دوباره همین‌جا باز می‌شود.", small: true)
             } else if s.until > now, let free = Sub.newcomer(answer ?? [:], now) {
                 Text(free).font(k.font(k.base, .bold)).foregroundColor(k.ok).fixedSize(horizontal: false, vertical: true)
             } else if s.until > now && !s.waiting {
@@ -477,6 +494,8 @@ struct SubPanel: View {
         busy = true
         let (code, j) = await Sub.ask(shop: true)
         busy = false
+        gone = Sub.gone(code, j)
+        if gone != nil { return }
         if code == 200 || code == 404 {
             answer = j
             if note == Gamefa.failText(0) || note == Gamefa.failText(-1) { note = "" }

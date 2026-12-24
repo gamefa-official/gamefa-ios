@@ -264,7 +264,7 @@ struct LoginView: View {
                 .accessibilityIdentifier("login")
                 Text("با شمارهٔ موبایل یا نام کاربری وارد شوید؛ حساب ندارید؟ همان‌جا ثبت‌نام کنید. یک بار کافی است.")
                     .font(k.font(k.base - 1)).foregroundColor(k.muted).multilineTextAlignment(.center)
-                if !error.isEmpty { Callout(error, k.err) }
+                if !error.isEmpty || !m.loginWhy.isEmpty { Callout(error.isEmpty ? m.loginWhy : error, k.err) }
             }
             .frame(maxWidth: 420)
             .padding(.horizontal, 28)
@@ -276,7 +276,9 @@ struct LoginView: View {
                 SiteLogin { r in
                     open = false
                     switch r {
-                    case let .success(a): m.loggedIn(token: a.token, name: a.name)
+                    case let .success(a):
+                        m.loginWhy = ""
+                        m.loggedIn(token: a.token, name: a.name)
                     case let .failure(e): error = e.localizedDescription
                     }
                 }

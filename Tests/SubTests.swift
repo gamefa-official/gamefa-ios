@@ -31,6 +31,15 @@ final class SubTests: XCTestCase {
         XCTAssertEqual(Sub.mine([:], now + 60, now) { _ in "" }.map { $0.0 }, ["پایان اشتراک", "باقی‌مانده"])
     }
 
+    /** F219: "log in first" beside the plan: the login had ended, another phone had taken its place */
+    func testLoginThatEnded() {
+        XCTAssertEqual(Sub.gone(403, ["error": "e", "gone": ["kind": "phone", "moved": true, "text": "روی یک موبایل دیگر"]]), "روی یک موبایل دیگر")
+        // a server from before gtr 0.74.0
+        XCTAssertTrue(Sub.gone(403, ["ok": false])!.contains("دوباره"))
+        // the CDN's or the network's own page, and every other answer: no word on the login
+        XCTAssertNil(Sub.gone(403, [:])); XCTAssertNil(Sub.gone(402, ["error": "e"])); XCTAssertNil(Sub.gone(200, ["ok": true])); XCTAssertNil(Sub.gone(0, [:]))
+    }
+
     func testNumbers() {
         XCTAssertEqual(Sub.money(500_000), "۵۰۰٬۰۰۰")
         XCTAssertEqual(Sub.money(5_000_000), "۵٬۰۰۰٬۰۰۰")
