@@ -274,8 +274,34 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(Dub.Kind.story.isOn)
         XCTAssertFalse(Dub.Kind.street.joins([.story]))
         XCTAssertTrue(Dub.Kind.story.joins([.street, .street]))
-        XCTAssertTrue(Dub.same("Get in the car right now.", "Jason: Get in the car right now!"))
-        XCTAssertFalse(Dub.same("Okay.", "Jason: Okay."))
+    }
+
+    /** F243 (owner 2026-12-25: "the dialogues must not be repeated twice"): the same cases as the Android app's SaidOnceTest */
+    func testEachLineIsSaidOnce() {
+        for (a, b) in [
+            ("Chase: See ya! Time for scritches!", "Chase: See yal Time for scritehes!"), ("Lucia: Okay if I pet", "Lucia: Okay if I pet em"),
+            ("Jason: We should get out of here before", "Jason: We should get out of here before they come."),
+            ("Get in the car right now.", "Jason: Get in the car right now."), ("Jason: Get in the car right now.", "Get in the car right now."),
+            ("Lucla: Get in the car right now.", "Lucia: Get in the car right now."), ("EESAME Jason: Get in the car right now.", "Jason: Get in the car right now."),
+        ] { XCTAssertTrue(SaidOnce.same(a, "", b, ""), a + " / " + b) }
+        XCTAssertTrue(SaidOnce.same("Cal: Yeah, alnght buddy boy", "کال: آره، باشه رفیق", "Cal: Yeah alright, bud", "کال: آره باشه رفیق"))
+        for (a, b) in [
+            ("Jason: Okay.", "Lucia: Okay."), ("Okay.", "Jason: Okay."), ("Jason: Let's get out of here.", "Lucia: Let's get out of here."),
+            ("Jason: No.", "Jason: No, wait for me at the car."), ("Jason: Where is the money?", "Jason: Who took the car?"),
+            ("Jason: I told you", "Jason: I told you we should have stayed at the marina tonight."),
+        ] { XCTAssertFalse(SaidOnce.same(a, "", b, ""), a + " / " + b) }
+        XCTAssertFalse(SaidOnce.same("Jason: Come on.", "جیسون: بزن بریم دیگه", "Lucia: Let's go!", "لوسیا: بزن بریم دیگه"))
+        // the game paused with a line on the screen: said once; later in the game: said again
+        var s = SaidOnce(for: 30)
+        let en = "Jason: Get in the car right now.", t0 = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertFalse(s.again(en, "", t0))
+        s.add(en, "", t0)
+        for t in stride(from: 5.0, through: 180, by: 5) { XCTAssertTrue(s.again(en, "", t0.addingTimeInterval(t))) }
+        XCTAssertFalse(s.again(en, "", t0.addingTimeInterval(211)))
+        var g = SaidOnce(for: 900, texts: true)
+        g.add("Go to the marina.", "", t0)
+        XCTAssertTrue(g.again("Go to the marlna.", "", t0))
+        XCTAssertFalse(g.again("Go to the marina with Lucia.", "", t0))
     }
 
     func testStreetVoicesAreNotDubbed() {

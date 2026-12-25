@@ -29,8 +29,6 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         }
         /** how long after its line a voice is still said, seconds */
         var late: TimeInterval { self == .story ? 15 : self == .texts ? 20 : 8 }
-        /** how long the same line is not said again (a goal stays on the screen for minutes) */
-        var again: TimeInterval { self == .texts ? 900 : 30 }
         /** may it join the queue? the story's always; the others not while a line of the story waits */
         func joins(_ waiting: [Kind]) -> Bool {
             self == .story || (self == .texts ? waiting.isEmpty : waiting.count < 2 && !waiting.contains(.story))
@@ -57,9 +55,9 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     }
 
     private var queue: [Pending] = []
-    private var said: [(String, Date)] = []
-    private var saidTexts: [(String, Date)] = []
-    private var saidPlain: [(String, Date)] = []
+    private var said = SaidOnce(for: 30)
+    /** (a goal stays on the screen for minutes; two goals or messages may share most of their words) */
+    private var saidTexts = SaidOnce(for: 900, texts: true)
     private var playingKind = Kind.story
     private(set) var extra = 0
     private var lastId: UInt64?
@@ -137,16 +135,9 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     private func say(_ en: String, _ fa: String, _ kind: Kind) {
         let now = Date()
-        said.removeAll { now.timeIntervalSince($0.1) > Kind.story.again }
-        saidTexts.removeAll { now.timeIntervalSince($0.1) > Kind.texts.again }
-        if (kind == .texts ? saidTexts : said).contains(where: { Dub.similar($0.0, en) }) { return }
-        // (a line whose name was read late, or lost, is not said twice)
-        saidPlain.removeAll { now.timeIntervalSince($0.1) > Kind.plain.again }
-        if kind == .story, saidPlain.contains(where: { Dub.same($0.0, en) }) { return }
-        if kind == .plain, said.contains(where: { Dub.same(en, $0.0) }) { return }
+        if kind == .texts ? saidTexts.again(en, fa, now) : said.again(en, fa, now) { return }
         guard kind.joins(queue.map { $0.kind }) else { return }
-        if kind == .plain { saidPlain.append((en, now)) }
-        if kind == .texts { saidTexts.append((en, now)) } else { said.append((en, now)) }
+        if kind == .texts { saidTexts.add(en, fa, now) } else { said.add(en, fa, now) }
         if kind == .story {
             // (the street's and the texts still waiting give way, a text being read stops)
             queue.removeAll { $0.kind != .story }
@@ -310,7 +301,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
         return list.contains { abs(w.count - $0.count) <= 2 && lettersOff(Array(w), Array($0)) <= ($0.count >= 7 && w.count >= 6 ? 2 : 1) }
     }
 
-    private static func lettersOff(_ a: [Character], _ b: [Character]) -> Int {
+    static func lettersOff(_ a: [Character], _ b: [Character]) -> Int {
         var row = Array(0...b.count)
         for i in a.indices {
             var cur = [i + 1]
@@ -318,13 +309,6 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
             row = cur
         }
         return row[b.count]
-    }
-
-    /** `plain`, a line without a name, is what `named` says; a short "Okay." may be anyone's */
-    static func same(_ plain: String, _ named: String) -> Bool {
-        guard plain.filter({ $0.isLetter }).count >= 10, let r = String(named.prefix(48)).range(of: ":\\s", options: .regularExpression) else { return false }
-        let head = String(named.prefix(48))
-        return similar(plain, String(named.dropFirst(head.distance(from: head.startIndex, to: r.upperBound))))
     }
 
     /** the same line read again, perhaps a letter or two different */
@@ -341,5 +325,90 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
             prev = cur
         }
         return prev[y.count] <= n / 6
+    }
+}
+
+/// Each line of the game is said once (F243, owner 2026-12-25: "the dialogues must not be repeated twice"; support #1655): the
+/// game shows a line for seconds and it is read again and again: a letter off, some of its words missed the first time
+/// ("Lucia: Okay if I pet", then "... pet 'em"), its speaker's name read late, or the game paused with the line on the screen.
+/// The Android app's SaidOnce, with the same cases in its tests.
+struct SaidOnce {
+    private let forSeconds: TimeInterval
+    private let texts: Bool
+    private var said: [(en: String, fa: String, at: Date)] = []
+
+    init(for s: TimeInterval, texts t: Bool = false) {
+        forSeconds = s
+        texts = t
+    }
+
+    /// Is this a line said a moment ago? Read again it stays said: counted from the last time it was seen, not the first.
+    mutating func again(_ en: String, _ fa: String, _ now: Date) -> Bool {
+        let long = forSeconds, texts = self.texts
+        said.removeAll { now.timeIntervalSince($0.at) > long }
+        guard let i = said.lastIndex(where: { texts ? Dub.similar($0.en, en) : SaidOnce.same($0.en, $0.fa, en, fa) }) else { return false }
+        said[i].at = now
+        return true
+    }
+
+    mutating func add(_ en: String, _ fa: String, _ now: Date) {
+        said.append((en: en, fa: fa, at: now))
+    }
+
+    static func same(_ en1: String, _ fa1: String, _ en2: String, _ fa2: String) -> Bool {
+        if Dub.similar(en1, en2) { return true }
+        let a = nameOf(en1), b = nameOf(en2)
+        if let a = a, let b = b, !oneName(a, b) { return false }
+        let x = bodyOf(en1), y = bodyOf(en2)
+        // (a short "Okay." may be anyone's)
+        if (a == nil) != (b == nil), min(letters(x), letters(y)) >= 10, Dub.similar(x, y) { return true }
+        let f = faOf(fa1)
+        return partOf(x, y) || (f.count >= 8 && f == faOf(fa2))
+    }
+
+    private static func letters(_ s: String) -> Int { s.filter { $0.isLetter }.count }
+
+    /// where the name's colon is, when there is one near the start
+    private static func colon(_ s: String) -> String.Index? { s.prefix(48).range(of: ": ")?.lowerBound }
+
+    private static func bodyOf(_ s: String) -> String {
+        guard let c = colon(s) else { return s }
+        return String(s[s.index(after: c)...]).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// the speaker's name as read; nil: none, or the game's language tag alone
+    private static func nameOf(_ en: String) -> String? {
+        guard let c = colon(en), c > en.startIndex, !Dub.languageTag(en) else { return nil }
+        let head = en[..<c].uppercased().components(separatedBy: " IN ")[0].filter { $0 >= "A" && $0 <= "Z" }
+        return head.isEmpty ? nil : head
+    }
+
+    /// "LUCLA" is Lucia, "EESAMEJASON" Jason
+    private static func oneName(_ a: String, _ b: String) -> Bool {
+        a.contains(b) || b.contains(a) || Dub.lettersOff(Array(a), Array(b)) <= max(1, min(a.count, b.count) / 3)
+    }
+
+    private static func wordsOf(_ s: String) -> [String] {
+        s.lowercased().filter { !"‘’'".contains($0) }.split { !(($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9")) }.map(String.init)
+    }
+
+    /// nearly all the words of the shorter one, in their order, are in the longer one, and it is at least 60% of it
+    private static func partOf(_ a: String, _ b: String) -> Bool {
+        func size(_ w: [String]) -> Int { w.reduce(0) { $0 + $1.count } }
+        var x = wordsOf(a), y = wordsOf(b)
+        if size(x) > size(y) { swap(&x, &y) }
+        if x.count < 3 || size(x) < 10 || Double(size(x)) < 0.6 * Double(size(y)) { return false }
+        var row = [Int](repeating: 0, count: y.count + 1)
+        for w in x {
+            var next = [0]
+            for j in y.indices { next.append(w == y[j] ? row[j] + 1 : max(row[j + 1], next[j])) }
+            row = next
+        }
+        return Double(row[y.count]) >= 0.85 * Double(x.count)
+    }
+
+    /// the Persian's letters alone, without its «name:»
+    private static func faOf(_ s: String) -> String {
+        String(String.UnicodeScalarView(bodyOf(s).unicodeScalars.filter { ("\u{0621}"..."\u{06FF}").contains($0) || ("0"..."9").contains($0) }))
     }
 }
