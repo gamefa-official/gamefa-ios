@@ -251,6 +251,8 @@ struct SubPanel: View {
     @State private var note = ""
     @State private var busy = false
     @State private var copied = ""
+    /** the member's own receipt, on a page of its own */
+    @State private var seen: UIImage?
 
     private struct Plan: Identifiable { let id: String; let name: String; let price: Int }
 
@@ -294,6 +296,15 @@ struct SubPanel: View {
         }
         .padding(.top, 8)
         .task { await load() }
+        .sheet(isPresented: Binding(get: { seen != nil }, set: { if !$0 { seen = nil } })) {
+            NavigationStack {
+                ScrollView {
+                    if let seen { Image(uiImage: seen).resizable().scaledToFit().padding(12) }
+                }
+                .background(k.bg.ignoresSafeArea())
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("بستن") { seen = nil } } }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             if !busy { Task { await load() } }
         }
@@ -328,6 +339,7 @@ struct SubPanel: View {
                     }
                     .padding(.vertical, 4)
                 }
+                if let p = (answer?["pays"] as? [[String: Any]])?.first(where: { $0["pic"] as? Bool == true }) { see(p) }
                 Muted("با همین حساب روی یک موبایل، یک کامپیوتر و یک تلویزیون (برنامهٔ گیمفا بدون گوشی) کار می‌کند. بعد از پایان اشتراک، خرید دوباره همین‌جا باز می‌شود.", small: true)
             } else if s.until > now, let free = Sub.newcomer(answer ?? [:], now) {
                 Text(free).font(k.font(k.base, .bold)).foregroundColor(k.ok).fixedSize(horizontal: false, vertical: true)
@@ -485,8 +497,23 @@ struct SubPanel: View {
             ForEach(Array(l.enumerated()), id: \.offset) { _, p in
                 let why = p["why"] as? String ?? ""
                 Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0)) · \(p["plan"] as? String ?? "") · \(Sub.money((p["price"] as? NSNumber)?.intValue ?? 0)) تومان · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
+                if p["pic"] as? Bool == true { see(p) }
             }
         }
+    }
+
+    /** 1.0.14 (owner 2026-12-25: "the member must be able to see their own receipt, with a button on the subscription page") */
+    private func see(_ p: [String: Any]) -> some View {
+        KButton("دیدن رسید") {
+            Task { @MainActor in
+                if busy { return }
+                busy = true
+                let (i, why) = await Gamefa.receipt((p["id"] as? NSNumber)?.intValue ?? 0)
+                busy = false
+                if let i { seen = i } else { note = why }
+            }
+        }
+        .disabled(busy)
     }
 
     @MainActor private func load() async {

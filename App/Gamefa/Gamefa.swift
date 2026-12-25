@@ -83,6 +83,18 @@ enum Gamefa {
         return last
     }
 
+    /** the picture of this member's own receipt (1.0.14, gtr 0.76.9), or why not */
+    static func receipt(_ id: Int) async -> (UIImage?, String) {
+        for base in Server.order {
+            guard let u = URL(string: base + "/sub?pic=\(id)&key=" + token),
+                  let (d, resp) = try? await URLSession.shared.data(for: URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 40)) else { continue }
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 200 { return (UIImage(data: d), "این عکس روی این دستگاه باز نمی‌شود.") }
+            if code == 404 { return (nil, "عکس این رسید پیدا نشد.") }
+        }
+        return (nil, "عکس رسید نیامد؛ اینترنت را بررسی کنید و دوباره بزنید.")
+    }
+
     static func failText(_ code: Int) -> String {
         code == -1 ? "سرور دیر جواب داد (اینترنت شما وصل است). چند ثانیه بعد دوباره امتحان کنید."
             : "به سرور گیمفا وصل نشد. اینترنت را بررسی کنید؛ اگر VPN روشن است، یک بار خاموشش کنید و دوباره امتحان کنید."
