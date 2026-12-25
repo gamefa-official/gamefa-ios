@@ -781,6 +781,12 @@ RustBuffer uniffi_vi_translator_ffi_fn_func_core_version(RustCallStatus *_Nonnul
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_GTR_WRONG_GAME
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_GTR_WRONG_GAME
+RustBuffer uniffi_vi_translator_ffi_fn_func_gtr_wrong_game(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_LANGUAGES
 #define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_LANGUAGES
 RustBuffer uniffi_vi_translator_ffi_fn_func_languages(RustCallStatus *_Nonnull out_status
@@ -948,9 +954,20 @@ RustBuffer uniffi_vi_translator_ffi_fn_func_xbox_request_code(RustCallStatus *_N
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_SECOND_WAY
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_SECOND_WAY
+void uniffi_vi_translator_ffi_fn_func_xbox_second_way(RustBuffer app, RustBuffer key, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_STEREO
 #define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_STEREO
 RustBuffer uniffi_vi_translator_ffi_fn_func_xbox_stereo(RustBuffer sdp, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_WAY_LOG
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_FN_FUNC_XBOX_WAY_LOG
+RustBuffer uniffi_vi_translator_ffi_fn_func_xbox_way_log(RustCallStatus *_Nonnull out_status
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_VI_TRANSLATOR_FFI_RUSTBUFFER_ALLOC
@@ -1219,6 +1236,12 @@ uint16_t uniffi_vi_translator_ffi_checksum_func_core_version(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_GTR_WRONG_GAME
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_GTR_WRONG_GAME
+uint16_t uniffi_vi_translator_ffi_checksum_func_gtr_wrong_game(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_LANGUAGES
 #define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_LANGUAGES
 uint16_t uniffi_vi_translator_ffi_checksum_func_languages(void
@@ -1411,9 +1434,21 @@ uint16_t uniffi_vi_translator_ffi_checksum_func_xbox_request_code(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_SECOND_WAY
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_SECOND_WAY
+uint16_t uniffi_vi_translator_ffi_checksum_func_xbox_second_way(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_STEREO
 #define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_STEREO
 uint16_t uniffi_vi_translator_ffi_checksum_func_xbox_stereo(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_WAY_LOG
+#define UNIFFI_FFIDEF_UNIFFI_VI_TRANSLATOR_FFI_CHECKSUM_FUNC_XBOX_WAY_LOG
+uint16_t uniffi_vi_translator_ffi_checksum_func_xbox_way_log(void
     
 );
 #endif

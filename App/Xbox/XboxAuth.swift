@@ -57,8 +57,18 @@ enum XboxAuth {
         let expiresAt: Date
     }
 
+    /**
+     * 1.0.10: Microsoft not reached from the phone's network: the core asks Microsoft directly first; when
+     * that fails, through Gamefa's second server, for a member. The connection stays sealed between the
+     * phone and Microsoft: that server can read no code and no token.
+     */
+    private static func secondWay() {
+        xboxSecondWay(app: "ios/" + Gamefa.version, key: Gamefa.token)
+    }
+
     /** A new code for the user to type. */
     static func requestCode() async throws -> DeviceCode {
+        secondWay()
         let c = try await offThread { try xboxRequestCode() }
         return DeviceCode(deviceCode: c.deviceCode, userCode: c.userCode, verificationUri: c.verificationUri,
                           interval: Int(c.intervalS), expiresAt: Date().addingTimeInterval(Double(c.expiresInS)))
@@ -128,6 +138,7 @@ enum XboxAuth {
 
     /** The signed-in account; `XboxError.SignedOut` if none. */
     static func account() throws -> XboxAccount {
+        secondWay()
         lock.lock()
         defer { lock.unlock() }
         if let a = current { return a }

@@ -79,7 +79,7 @@ struct SupportPanel: View {
         Task { @MainActor in
             let perf = await Task.detached { core?.engine.perfJson() ?? "" }.value
             let tvs = await Task.detached { core?.pairedTvs().map { "\($0.name) \($0.online ? "online" : "offline")" }.joined(separator: ", ") ?? "" }.value
-            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nServer: \(Server.choice) \(Server.nowText)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nSubscription: \(Sub.line)\nInstall: \(Install.summary)\nCore perf: \(perf.prefix(3000))\n"
+            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nServer: \(Server.choice) \(Server.nowText)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nSubscription: \(Sub.line)\nXbox way: \(xboxWayLog())\nInstall: \(Install.summary)\nCore perf: \(perf.prefix(3000))\n"
             let body: [String: Any] = ["kind": "support", "platform": "ios", "v": "iOS " + Gamefa.version, "device": Gamefa.device() + " · " + sys,
                                        "key": Gamefa.token, "text": t, "message": msg, "logcat": AppLog.tail()]
             let (code, j) = await Gamefa.server("/report", body, timeout: 40)

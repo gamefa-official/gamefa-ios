@@ -6074,6 +6074,17 @@ public func coreVersion() -> String  {
 })
 }
 /**
+ * Gamefa 1.0.6 (owner 2026-12-24): what the server said with the last translation about the game being played, when it is not
+ * the one chosen: `{game, name, asked, text}` as JSON; empty when it fits.
+ */
+public func gtrWrongGame() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_gtr_wrong_game(uniffiCallStatus
+    )
+})
+}
+/**
  * The languages the game can be translated into.
  */
 public func languages() -> [Language]  {
@@ -6439,6 +6450,18 @@ public func xboxRequestCode()throws  -> XboxDeviceCode  {
 })
 }
 /**
+ * Gamefa: the app ("android/0.6.56") and the signed-in member's key, for the second way to Microsoft
+ * when this network doesn't reach it (`vi_translator_xbox::way`); an empty key: directly only.
+ */
+public func xboxSecondWay(app: String, key: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_xbox_second_way(
+        FfiConverterString.lower(app),
+        FfiConverterString.lower(key),uniffiCallStatus
+    )
+}
+}
+/**
  * The offer as the console takes it: its sound asked for in stereo, as the web player does (set
  * this as the peer's local description, and send it).
  */
@@ -6447,6 +6470,16 @@ public func xboxStereo(sdp: String) -> String  {
         uniffiCallStatus in
     uniffi_vi_translator_ffi_fn_func_xbox_stereo(
         FfiConverterString.lower(sdp),uniffiCallStatus
+    )
+})
+}
+/**
+ * Gamefa: which way is taken, and where the direct one failed, for the support report (no code or token).
+ */
+public func xboxWayLog() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_xbox_way_log(uniffiCallStatus
     )
 })
 }
@@ -6467,6 +6500,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_func_core_version() != 26537) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_func_gtr_wrong_game() != 65328) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_func_languages() != 48246) {
@@ -6565,7 +6601,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vi_translator_ffi_checksum_func_xbox_request_code() != 51691) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vi_translator_ffi_checksum_func_xbox_second_way() != 27684) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vi_translator_ffi_checksum_func_xbox_stereo() != 26705) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_func_xbox_way_log() != 444) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_method_devicetranslator_translate() != 49440) {
