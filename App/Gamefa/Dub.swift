@@ -74,7 +74,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     var game = "gta6"
 
     /** the game's lines come without their speakers' names (its Speaker Names is off): no voice can be chosen */
-    var noNames: Bool { plain >= 15 && named * 10 < plain }
+    var noNames: Bool { game == "gta6" && plain >= 15 && named * 10 < plain }
 
     var status: String { "on=\(Dub.on) named=\(named) plain=\(plain) asked=\(asked) played=\(played) extra=\(extra) waiting=\(queue.count) err=\(lastError)" }
 

@@ -173,7 +173,8 @@ struct MorePanel: View {
                 tile("areas", Icon.areas, k.accentUi, L("Read areas"), L("Where the app reads text in the picture"))
             }
             HStack(spacing: 12) {
-                tile("pages", Icon.pages, k.live, L("Game pages"), L("Game pages with ready translations"))
+                // (only GTA VI has pages of its own)
+                if GameOwn.switches(m.cfg.profileGame()) { tile("pages", Icon.pages, k.live, L("Game pages"), L("Game pages with ready translations")) }
                 tile("guide", "book", k.warn, "راهنما", "قدم به قدم، و سؤال‌های رایج")
             }
             .padding(.top, 12)

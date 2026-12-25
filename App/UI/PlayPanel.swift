@@ -241,6 +241,8 @@ struct PlayPanel: View {
                     .padding(.top, 8)
             }
             fullButtons
+            let game = m.cfg.profileGame()
+            GameOwnCard(game: game, name: m.cfg.gameName(game))
             if m.tvLost {
                 Callout(L("The TV stopped getting translations while VI Translator was in the background.") + " "
                     + L("Keep VI Translator open on this phone while playing: the TV gets the translations from it, and iOS pauses apps in the background."), k.warn)

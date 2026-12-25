@@ -33,7 +33,7 @@ struct SupportPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Muted("مشکل را کامل بنویسید؛ وضعیت برنامه هم خودش فرستاده می‌شود. جواب همین‌جا می‌آید.")
+            Muted("مشکل را کامل بنویسید؛ وضعیت برنامه هم خودش فرستاده می‌شود. جواب‌ها را در «تاریخچهٔ جواب‌های پشتیبانی» (همین پایین) می‌توانید ببینید.")
             TextEditor(text: $text)
                 .font(k.font(k.base)).foregroundColor(k.text)
                 .scrollContentBackground(.hidden)
@@ -44,7 +44,8 @@ struct SupportPanel: View {
             KButton(sending ? "در حال ارسال…" : "ارسال به پشتیبانی", primary: true) { send() }.disabled(sending)
             if !note.isEmpty { Callout(note, note.hasPrefix("✓") ? k.ok : k.err) }
             KButton("گروه تلگرامی برنامه") { if let u = URL(string: Gamefa.telegram) { openURL(u) } }
-            if !replies.isEmpty { H3("جواب‌های پشتیبانی") }
+            H3("تاریخچهٔ جواب‌های پشتیبانی")
+            if replies.isEmpty { Muted("هنوز جوابی نیامده است.", small: true) }
             ForEach(replies, id: \.id) { r in
                 Box(pad: 14) {
                     if !r.question.isEmpty { Muted(r.question, small: true) }
@@ -197,7 +198,8 @@ struct GamefaRows: View {
             SettingRow(icon: "waveform", label: "دوبلهٔ فارسی") {
                 Toggle("", isOn: Binding(get: { dub }, set: { dub = $0; Dub.on = $0 })).labelsHidden().tint(k.accentUi).accessibilityLabel("دوبلهٔ فارسی")
             }
-            if dub { DubMoreRows() }
+            // (GTA VI's own: not shown with another game)
+            if dub, GameOwn.switches(m.cfg.profileGame()) { DubMoreRows() }
             Line()
             SettingRow(icon: "star", label: "اشتراک", action: { m.go("sub") }) { Chevron() }
             Line()
