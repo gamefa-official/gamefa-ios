@@ -81,6 +81,7 @@ struct ShowPanel: View {
                 }
             }
             KLink(L("Type the TV's address")) { typing = true }
+            TvWays(port: CoreHost.port) { findTvs() }
             if !connected.isEmpty {
                 SectionTitle(L("Connected TVs"))
                 ForEach(connected, id: \.id) { tv in

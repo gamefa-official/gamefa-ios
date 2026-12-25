@@ -6,7 +6,8 @@ import UIKit
  * Android app's LiveFull): the newest at the bottom in large text (the ones before it dimmer
  * above), upright or sideways. A bar on top: smaller / larger text (kept), the English line on or
  * off (kept), how it turns (with the phone, or held upright or sideways: kept), and close. The
- * screen stays on while it is open.
+ * screen stays on while it is open. A touch puts the bar away and brings it back (kept): standing in
+ * one place for hours it left a shadow on the screen (owner 2026-12-25, F220).
  */
 struct LiveFull: View {
     @EnvironmentObject var m: AppModel
@@ -17,6 +18,9 @@ struct LiveFull: View {
     @State private var size = Prefs.liveTextSize
     @State private var english = Prefs.liveEnglish
     @State private var rotation = Prefs.liveRotation
+    @State private var hidden = Prefs.liveBarHidden
+    /** for a moment after the bar went away, and at the start without it: how it comes back */
+    @State private var hint = false
 
     static let minSize = 16.0, maxSize = 72.0, step = 4.0
     /** at most this many lines on screen (the newest) */
@@ -26,7 +30,7 @@ struct LiveFull: View {
         let rtl = m.core?.language(m.cfg.str("target_lang", "ar"))?.rtl ?? true
         let ls = Array(m.lines.filter { $0.id > clearedAt }.suffix(Self.maxLines))
         VStack(spacing: 0) {
-            bar
+            if !hidden { bar }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -49,6 +53,24 @@ struct LiveFull: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
+        .contentShape(Rectangle())
+        .onTapGesture { hide(!hidden) }
+        .overlay(alignment: .top) {
+            if hidden && hint {
+                Text("برای برگشتن دکمه‌ها، یک بار روی صفحه بزنید")
+                    .font(k.font(k.base)).foregroundColor(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(Capsule().fill(Color.white.opacity(0.2)))
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+            }
+        }
+        .task(id: hidden) {
+            guard hidden else { return }
+            hint = true
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled { withAnimation { hint = false } }
+        }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
@@ -94,6 +116,12 @@ struct LiveFull: View {
                 Orientation.set(rotation)
             }
             Spacer(minLength: 0)
+            Button { hide(true) } label: {
+                Image(systemName: "eye.slash").font(.system(size: 17, weight: .bold)).foregroundColor(.white)
+                    .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.2)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("پنهان کردن دکمه‌ها")
             Button { dismiss() } label: {
                 Image(systemName: "xmark").font(.system(size: 18, weight: .bold)).foregroundColor(.white)
                     .frame(width: 44, height: 44).background(Circle().fill(Color.white.opacity(0.2)))
@@ -112,6 +140,11 @@ struct LiveFull: View {
         case "landscape": return L("Landscape")
         default: return L("Auto-rotate")
         }
+    }
+
+    private func hide(_ on: Bool) {
+        withAnimation(.easeInOut(duration: 0.2)) { hidden = on }
+        Prefs.liveBarHidden = on
     }
 
     private func resize(_ by: Double) {

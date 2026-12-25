@@ -2499,6 +2499,152 @@ public func FfiConverterTypeTextRecognizer_lower(_ value: TextRecognizer) -> UIn
 
 
 /**
+ * One installation; asked for its state while it runs (JSON: say, percent, open, done, ok, error, log…).
+ */
+public protocol TvInstallProtocol: AnyObject, Sendable {
+    
+    func state()  -> String
+    
+    func stop() 
+    
+}
+/**
+ * One installation; asked for its state while it runs (JSON: say, percent, open, done, ok, error, log…).
+ */
+open class TvInstall: TvInstallProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_vi_translator_ffi_fn_clone_tvinstall(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_vi_translator_ffi_fn_free_tvinstall(handle, $0) }
+    }
+
+    
+    /**
+     * `dir`: a folder of the app's own; `ask`: {kind: lg|samsung|android|lg_renew, address, passphrase, app: beside|alone}
+     */
+public static func start(dir: String, ask: String) -> TvInstall  {
+    return try!  FfiConverterTypeTvInstall_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_constructor_tvinstall_start(
+        FfiConverterString.lower(dir),
+        FfiConverterString.lower(ask),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+open func state() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_method_tvinstall_state(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func stop()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_method_tvinstall_stop(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTvInstall: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = TvInstall
+
+    public static func lift(_ handle: UInt64) throws -> TvInstall {
+        return TvInstall(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: TvInstall) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TvInstall {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: TvInstall, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTvInstall_lift(_ handle: UInt64) throws -> TvInstall {
+    return try FfiConverterTypeTvInstall.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTvInstall_lower(_ value: TvInstall) -> UInt64 {
+    return FfiConverterTypeTvInstall.lower(value)
+}
+
+
+
+
+
+
+/**
  * A signed-in Microsoft account (its refresh token), and the tokens made from it while it lives.
  */
 public protocol XboxAccountProtocol: AnyObject, Sendable {
@@ -6249,6 +6395,29 @@ public func streamStatsLine(stats: StreamStats) -> String  {
 })
 }
 /**
+ * The TVs of this kind on the home network, as JSON [{address, name, ready}]; a few seconds: never on the main thread.
+ */
+public func tvInstallFind(kind: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_tv_install_find(
+        FfiConverterString.lower(kind),uniffiCallStatus
+    )
+})
+}
+/**
+ * Every kind of TV with the ways to get Gamefa on it, step by step in Persian, as JSON [{name, ways: [{kind, title, who, steps,
+ * notes, trial, install, code, renew, apps, apps_note, after}]}]. `port`: this app's own page for TVs (`start_tv_server`).
+ */
+public func tvInstallWays(port: UInt16) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_tv_install_ways(
+        FfiConverterUInt16.lower(port),uniffiCallStatus
+    )
+})
+}
+/**
  * The settings menus, described for one app ("android", "ios", "desktop"): JSON, see the core's
  * settings_schema.rs. The apps draw their settings screens from it.
  */
@@ -6550,6 +6719,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vi_translator_ffi_checksum_func_stream_stats_line() != 14753) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vi_translator_ffi_checksum_func_tv_install_find() != 33932) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_func_tv_install_ways() != 53454) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vi_translator_ffi_checksum_func_settings_schema() != 29693) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -6754,6 +6929,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vi_translator_ffi_checksum_method_streammeter_snapshot() != 41320) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vi_translator_ffi_checksum_method_tvinstall_state() != 13253) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_method_tvinstall_stop() != 20962) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vi_translator_ffi_checksum_method_xboxaccount_consoles() != 48822) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -6794,6 +6975,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_constructor_streammeter_new() != 61261) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_constructor_tvinstall_start() != 36591) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vi_translator_ffi_checksum_constructor_xboxaccount_new() != 17374) {

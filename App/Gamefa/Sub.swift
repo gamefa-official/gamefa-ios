@@ -138,7 +138,7 @@ enum Sub {
         if let start = (n["start"] as? NSNumber)?.doubleValue, start > 0 {
             return "آزمایش رایگان شما تا ساعت \(at(until)) باز است ✓ زیرنویس و دوبله کار می‌کند. برای بعد از آن، همین‌جا اشتراک بخرید."
         }
-        return fa(String(max(1, Int(((until - now) / 3600).rounded())))) + " ساعت آزمایش رایگان دارید ✓ زمانش از اولین ترجمه شروع می‌شود، نه از حالا. برای بعد از آن، همین‌جا اشتراک بخرید."
+        return fa(String(max(1, Int(((until - now) / 3600).rounded())))) + " ساعت آزمایش رایگان دارید ✓ زمانش از اولین ورود شما بعد از نصب حساب می‌شود، چه بازی کنید چه نکنید. برای بعد از آن، همین‌جا اشتراک بخرید."
     }
 
     /** gamefa's Telegram for questions about the subscription (the owner writes it in the panel); nil: none */

@@ -48,6 +48,12 @@ enum Prefs {
         set { d.set(newValue, forKey: "live_english") }
     }
 
+    /** the buttons on top put away (owner 2026-12-25, F220: two hours in one place, they leave a shadow on the screen) */
+    static var liveBarHidden: Bool {
+        get { d.bool(forKey: "live_bar_hidden") }
+        set { d.set(newValue, forKey: "live_bar_hidden") }
+    }
+
     /** "auto" (turns with the phone), "portrait" or "landscape" */
     static var liveRotation: String {
         get { d.string(forKey: "live_rotation") ?? "auto" }
