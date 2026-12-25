@@ -45,6 +45,8 @@ final class AppModel: ObservableObject {
     private var subAsking = false
     /** a newer version is on the site */
     @Published var newVersion = ""
+    /** 1.0.15: this version is too old to be used (Force) */
+    @Published var tooOld = Force.locked()
     /** 1.0.6 (owner 2026-12-24): the game the server hears from the player's own lines, when another one is chosen */
     @Published var wrongGame: WrongGame?
     private var wrongClosed = Set<String>()
@@ -171,9 +173,17 @@ final class AppModel: ObservableObject {
                 if let why = Sub.gone(code, j), t == Gamefa.token { loginEnded(why) }
             }
             await Sub.ask()
-            let (code, j) = await Gamefa.server("/dl/ios.json")
-            if code == 200, let v = j["version"] as? String, v.compare(Gamefa.version, options: .numeric) == .orderedDescending { newVersion = v }
+            await checkVersion()
         }
+    }
+
+    /** Is there a newer version, and may this one still be used? At the start, and each time the app is back on the screen. */
+    @MainActor
+    func checkVersion() async {
+        guard !Gamefa.demo else { return }
+        let (old, new) = await Force.ask()
+        if tooOld != old { tooOld = old }
+        if let new, newVersion != new { newVersion = new }
     }
 
     private init() {
@@ -931,6 +941,7 @@ final class AppModel: ObservableObject {
                 leftAt = nil
                 let keptOn = awayPlaying && live?.sound?.running == true
                 let long = Date().timeIntervalSince(t) > Self.awayGrace
+                Task { @MainActor in await checkVersion() }
                 checkTvPage(lost: resumeOnActive || (state.running && long && !keptOn))
             }
             if awayPlaying {

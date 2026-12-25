@@ -70,6 +70,8 @@ shot_login
 for tab in home source show more guide support sub profile areas pages; do
   shot "$PHONE" "iphone-$tab" 5 -vitTab "$tab" -vitConsole ps5 -vitPs5Steps YES
 done
+# (1.0.15: a version too old to be used)
+shot "$PHONE" "iphone-too-old" 5 -vitTab home -vitConsole ps5 -force_min 99.0.0
 shot "$PHONE" "iphone-source-xbox" 5 -vitTab source -vitConsole xbox
 shot "$PHONE" "iphone-ar-source-linked" 6 -vitTab source -vitConsole ps5 -vitFakePs5 192.168.1.20 -vitUiLang ar
 xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate 'process == "VITranslator"' > "$OUT/iphone.log" 2>/dev/null || true

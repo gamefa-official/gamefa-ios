@@ -14,6 +14,9 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             if !m.member {
                 LoginView()
+            } else if m.tooOld && !m.state.running {
+                // (never in the middle of a game: when it is stopped)
+                ForceView()
             } else if m.loaded {
                 screen
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
