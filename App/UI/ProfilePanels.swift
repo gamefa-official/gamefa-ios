@@ -117,8 +117,8 @@ struct AreasPanel: View {
                 areaCard(item.1, selected: item.0 == sel, locked: locked)
             }
             KButton(L("＋ Add read area"), primary: true) { addArea() }
-                .disabled(locked)
                 .padding(.top, 14)
+            if locked { Muted("با زدن این دکمه یک نسخهٔ خودتان از این بازی ساخته می‌شود و ناحیهٔ تازه در آن است. برای برگشت، در «بازی» همان بازی آماده را انتخاب کنید.", small: true).padding(.top, 6) }
         }
         .confirmationDialog(L("Delete the read area \"{name}\"?", ("name", Cfg.s(deleting, "name"))), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button(L("Delete"), role: .destructive) {
@@ -293,7 +293,11 @@ struct AreasPanel: View {
 
     private func addArea() {
         let cfg = m.cfg
-        guard !cfg.locked() else { return }
+        // F259 (owner 2026-12-26): also with a ready-made game: its own copy is made and put in use first
+        if cfg.locked() {
+            guard let p = cfg.activeProfile() else { return }
+            cfg.copyProfile(p)
+        }
         let id = "area_" + String(Int64(Date().timeIntervalSince1970 * 1000), radix: 36)
         let a = NSMutableDictionary(dictionary: [
             "id": id, "name": L("Area {n}", ("n", cfg.areas().count + 1)), "enabled": true,
