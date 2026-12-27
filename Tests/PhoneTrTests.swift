@@ -113,4 +113,10 @@ final class PhoneTrTests: XCTestCase {
         XCTAssertTrue(out[0].hasPrefix("لوسیا"), out[0])
         XCTAssertTrue(out[1].unicodeScalars.contains(where: PhoneWords.persian), out[1])
     }
+
+    /** a half-space right after "$1" (a word's ending) does not keep it from being filled */
+    func testTheWordIsPutBeforeAHalfSpace() {
+        XCTAssertEqual(P.filled("$1\u{200C}آید", "می"), "می\u{200C}آید")
+        XCTAssertEqual(P.filled("a $1 $2 $", "b"), "a b $2 $")
+    }
 }

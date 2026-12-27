@@ -20,7 +20,24 @@ struct RX {
         return at == 0 ? s : out + n.substring(from: at)
     }
 
-    func with(_ s: String, _ to: String) -> String { each(s) { _, g in to.replacingOccurrences(of: "$1", with: g) } }
+    func with(_ s: String, _ to: String) -> String { each(s) { _, g in P.filled(to, g) } }
+
+    /** "$1" in [to] is [g]: by the letters' codes, for a half-space after it belongs to the 1 for Swift ("$1" was left in the line) */
+    static func filled(_ to: String, _ g: String) -> String {
+        var out = String.UnicodeScalarView(), mark = false
+        for c in to.unicodeScalars {
+            if mark, c == "1" {
+                out.append(contentsOf: g.unicodeScalars)
+                mark = false
+                continue
+            }
+            if mark { out.append("$") }
+            mark = c == "$"
+            if !mark { out.append(c) }
+        }
+        if mark { out.append("$") }
+        return String(out)
+    }
 }
 
 /**

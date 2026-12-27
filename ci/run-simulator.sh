@@ -67,7 +67,7 @@ echo "fake TV result: $TV_RESULT"
 
 echo "== screenshots"
 shot_login
-for tab in home source show more guide support sub phonetr profile areas pages; do
+for tab in home source show more guide support sub phonetr gamehelp profile areas pages; do
   shot "$PHONE" "iphone-$tab" 5 -vitTab "$tab" -vitConsole ps5 -vitPs5Steps YES
 done
 # (1.0.15: a version too old to be used)

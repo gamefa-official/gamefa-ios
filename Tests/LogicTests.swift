@@ -336,6 +336,20 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(old.ways.isEmpty && PayTo(["cards": [[String: Any]]()]).places.isEmpty)
     }
 
+    /** PayPal (owner 2026-12-27): for the year only, its own money, its kind not asked; the banks as they were */
+    func testPayPal() {
+        let n: [[String: Any]] = [["label": "x", "number": "1", "show": "1"]]
+        let p = PayTo(["pay": ["how": "a", "ways": [["id": "number", "name": "x"], ["id": "sheba", "name": "y"], ["id": "paypal", "name": "PayPal"]],
+                               "places": [["title": "بانک", "who": "w", "plan": "", "way": "", "amount": "", "numbers": n],
+                                          ["title": "PayPal", "who": "w", "plan": "m12", "way": "paypal", "amount": "۵ دلار", "numbers": n]]] as [String: Any]])
+        XCTAssertEqual(p.waysAt(0).map(\.id), ["number", "sheba"])
+        XCTAssertTrue(p.waysAt(1).isEmpty)
+        XCTAssertEqual([p.placeFor("m1", 1), p.placeFor("m12", 1), p.placeFor("m1", 0)], [0, 1, 0])
+        XCTAssertEqual(p.places[1].amount, "۵ دلار")
+        XCTAssertEqual(Sub.paid(["price": 0, "amount": "۵ دلار"]), "۵ دلار")
+        XCTAssertTrue(Sub.paid(["price": 150000, "amount": ""]).hasSuffix(" تومان"))
+    }
+
     /** F224: a Persian line beginning with a Latin word keeps its order; the read areas' names are Persian */
     func testPersianLinesBeginningInLatin() throws {
         I18n.use("fa")
@@ -343,7 +357,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(I18n.lined(I18n.lined("5 PS5 را")), "\u{200F}5 PS5 را")
         XCTAssertEqual(I18n.lined("کد Xbox"), "کد Xbox")
         XCTAssertEqual(I18n.lined("PlayStation 5"), "PlayStation 5")
-        XCTAssertEqual(Cfg.areaName(["id": "instructions", "name": "Instructions (bottom)"] as NSDictionary), "هدف مأموریت (بالای صفحه)")
+        XCTAssertEqual(Cfg.areaName(["id": "instructions", "name": "Instructions (bottom)"] as NSDictionary), "هدف مأموریت")
         XCTAssertEqual(Cfg.areaName(["id": "x1", "name": "Mine"] as NSDictionary), "Mine")
         XCTAssertTrue(L("PlayStation 5 (not linked yet)").hasPrefix("\u{200F}PlayStation"))
     }

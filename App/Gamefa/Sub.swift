@@ -62,7 +62,7 @@ enum Sub {
     static func ask(timeout: TimeInterval = 20, shop: Bool = false) async -> (Int, [String: Any]) {
         guard !Gamefa.token.isEmpty else { return (0, [:]) }
         let key = Gamefa.token
-        let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
+        let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&pp=1&key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
         if key == Gamefa.token { heard(code, j) }
         return (code, j)
     }
@@ -124,7 +124,7 @@ enum Sub {
         func n(_ k: String) -> Double { (m[k] as? NSNumber)?.doubleValue ?? 0 }
         var l: [(String, String)] = []
         if let p = m["plan"] as? String, !p.isEmpty { l.append(("مدت", p)) }
-        if n("price") > 0 { l.append(("مبلغ", money(Int(n("price"))) + " تومان")) }
+        if let a = m["amount"] as? String, !a.isEmpty { l.append(("مبلغ", a)) } else if n("price") > 0 { l.append(("مبلغ", money(Int(n("price"))) + " تومان")) }
         if n("paid_at") > 0 { l.append(("تاریخ واریز", on(n("paid_at")))) }
         if n("start") > 0 { l.append(("شروع اشتراک", on(n("start")))) }
         l.append(("پایان اشتراک", on(until)))
@@ -139,6 +139,12 @@ enum Sub {
             return "آزمایش رایگان شما تا ساعت \(at(until)) باز است ✓ زیرنویس و دوبله کار می‌کند. برای بعد از آن، همین‌جا اشتراک بخرید."
         }
         return fa(String(max(1, Int(((until - now) / 3600).rounded())))) + " ساعت آزمایش رایگان دارید ✓ زمانش از اولین ورود شما بعد از نصب حساب می‌شود، چه بازی کنید چه نکنید. برای بعد از آن، همین‌جا اشتراک بخرید."
+    }
+
+    /** what was paid, in words: PayPal's dollars as gtr writes them, or the toman */
+    static func paid(_ p: [String: Any]) -> String {
+        if let a = p["amount"] as? String, !a.isEmpty { return a }
+        return money((p["price"] as? NSNumber)?.intValue ?? 0) + " تومان"
     }
 
     /** gamefa's Telegram for questions about the subscription (the owner writes it in the panel); nil: none */
@@ -198,7 +204,8 @@ enum Sub {
  */
 struct PayTo {
     struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String }
-    struct Place: Identifiable { let id: Int; let title: String; let who: String; let logo: String; let numbers: [Number] }
+    /** plan, way, amount (owner 2026-12-27: "PayPal too, 5 dollars, for a year only"): it is for that plan only, says the payment's kind itself, has its own money */
+    struct Place: Identifiable { let id: Int; let title: String; let who: String; let logo: String; let numbers: [Number]; var plan = "", way = "", amount = "" }
     struct Way: Identifiable { let id: String; let name: String; let note: String }
     var how = "", ask = ""
     var ways: [Way] = []
@@ -213,7 +220,7 @@ struct PayTo {
             places = (p["places"] as? [[String: Any]] ?? []).enumerated().map { n, c in
                 Place(id: n, title: t(c, "title"), who: t(c, "who"), logo: t(c, "logo"), numbers: (c["numbers"] as? [[String: Any]] ?? []).map {
                     Number(id: t($0, "number"), label: t($0, "label"), show: t($0, "show"), note: t($0, "note"))
-                })
+                }, plan: t(c, "plan"), way: t(c, "way"), amount: t(c, "amount"))
             }.filter { !$0.numbers.isEmpty }
             return
         }
@@ -225,6 +232,18 @@ struct PayTo {
             return Place(id: n, title: "بانک " + t(c, "bank"), who: "بانک \(t(c, "bank")) · به نام \(t(c, "owner"))", logo: "",
                          numbers: [Number(id: num, label: "شمارهٔ کارت", show: Sub.fours(num), note: "")])
         }
+    }
+
+    /** the kinds asked for at the place [at]: none where the place itself says it */
+    func waysAt(_ at: Int) -> [Way] {
+        if places.indices.contains(at), !places[at].way.isEmpty { return [] }
+        return ways.filter { w in !places.contains { $0.way == w.id } }
+    }
+
+    /** the place to go to when [plan] is chosen at [at]: PayPal is for its own plan only */
+    func placeFor(_ plan: String, _ at: Int) -> Int {
+        guard places.indices.contains(at), !places[at].plan.isEmpty, places[at].plan != plan else { return at }
+        return places.firstIndex { $0.plan.isEmpty } ?? 0
     }
 
     /** a logo's picture out of the data: text; nil = none */
@@ -275,7 +294,13 @@ struct SubPanel: View {
     /** a subscription approved and not ended (not the hours a waiting receipt gives) */
     private var running: Bool { Sub.member }
 
-    private var chosen: Plan? { plans.first { $0.id == plan } ?? plans.first }
+    private var payAt: Int { payTo < to.places.count ? payTo : 0 }
+    private var place: PayTo.Place? { to.places.indices.contains(payAt) ? to.places[payAt] : nil }
+    /** the plan bought: the place's own, where it is for one plan only */
+    private var chosen: Plan? {
+        let only = place?.plan ?? ""
+        return plans.first { $0.id == (only.isEmpty ? plan : only) } ?? plans.first
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -377,7 +402,12 @@ struct SubPanel: View {
         LabelText("۱. مدت اشتراک را انتخاب کنید:")
         ForEach(plans) { p in
             let on = p.id == chosen?.id
-            Button { if !busy { plan = p.id } } label: {
+            Button {
+                if !busy {
+                    payTo = to.placeFor(p.id, payAt)
+                    plan = p.id
+                }
+            } label: {
                 HStack {
                     Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundColor(on ? k.accentUi : k.muted)
                     Text(p.name).font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
@@ -394,17 +424,21 @@ struct SubPanel: View {
         LabelText("۲. " + to.how)
         if let p = chosen {
             Box {
-                Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
-                Text("\(Sub.money(p.price * 10)) ریال").font(k.font(k.base)).foregroundColor(k.text).padding(.vertical, 4)
-                KButton(copied == "amount" ? "کپی شد ✓" : "کپی مبلغ به ریال") { copy("amount", String(p.price * 10)) }.padding(.top, 6)
+                if let own = place?.amount, !own.isEmpty {
+                    Text("مبلغ: " + own).font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
+                } else {
+                    Text("مبلغ: \(Sub.money(p.price)) تومان").font(k.font(k.base + 1, .bold)).foregroundColor(k.text)
+                    Text("\(Sub.money(p.price * 10)) ریال").font(k.font(k.base)).foregroundColor(k.text).padding(.vertical, 4)
+                    KButton(copied == "amount" ? "کپی شد ✓" : "کپی مبلغ به ریال") { copy("amount", String(p.price * 10)) }.padding(.top, 6)
+                }
             }
         }
         // (owner 2026-12-23: "the cards as tabs, not all at once"; then his own titles, the bank's logo)
-        let at = payTo < to.places.count ? payTo : 0
+        let at = payAt
         if to.places.count > 1 {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(Array(to.places.enumerated()), id: \.offset) { n, p in
-                    Button { payTo = n } label: {
+                    Button { if !busy { payTo = n } } label: {
                         HStack(spacing: 8) {
                             badge(p, 30)
                             Text(p.title).font(k.font(k.base, .bold)).foregroundColor(k.text)
@@ -428,7 +462,7 @@ struct SubPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 // (owner 2026-12-23: "an icon before the number, not the copy button; and write: to copy, press the icon")
-                Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار شماره بزنید.", small: true)
+                Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "ایمیل") بزنید.", small: true)
                 ForEach(c.numbers) { n in
                     Muted(n.label, small: true).padding(.top, 8)
                     HStack(spacing: 10) {
@@ -449,9 +483,10 @@ struct SubPanel: View {
             }
         }
         // (owner 2026-12-23: "each kind of payment apart: with the receipt they say which"; a sheba keeps the app open longer)
-        if to.ways.count > 1 {
+        let ways = to.waysAt(at)
+        if ways.count > 1 {
             LabelText("۳. واریز را با کدام روش انجام دادید؟")
-            ForEach(to.ways) { w in
+            ForEach(ways) { w in
                 Button {
                     way = w.id
                     note = ""
@@ -469,7 +504,7 @@ struct SubPanel: View {
                 .accessibilityAddTraits(w.id == way ? .isSelected : [])
             }
         }
-        LabelText(to.ways.count > 1 ? "۴. عکس رسید:" : "۳. عکس رسید:")
+        LabelText(ways.count > 1 ? "۴. عکس رسید:" : "۳. عکس رسید:")
         if let receipt {
             Image(uiImage: receipt).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 180)
                 .clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityLabel("عکس رسید")
@@ -496,7 +531,7 @@ struct SubPanel: View {
             H3("پرداخت‌های من")
             ForEach(Array(l.enumerated()), id: \.offset) { _, p in
                 let why = p["why"] as? String ?? ""
-                Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0)) · \(p["plan"] as? String ?? "") · \(Sub.money((p["price"] as? NSNumber)?.intValue ?? 0)) تومان · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
+                Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0)) · \(p["plan"] as? String ?? "") · \(Sub.paid(p)) · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
                 if p["pic"] as? Bool == true { see(p) }
             }
         }
@@ -533,8 +568,9 @@ struct SubPanel: View {
 
     private func send() {
         guard let p = chosen, !busy else { return }
-        let ways = to.ways
-        let sent = ways.count == 1 ? ways[0].id : ways.contains { $0.id == way } ? way : ""
+        let ways = to.waysAt(payAt)
+        let own = place?.way ?? ""
+        let sent = !own.isEmpty ? own : ways.count == 1 ? ways[0].id : ways.contains { $0.id == way } ? way : ""
         guard ways.isEmpty || !sent.isEmpty else {
             note = "نوع واریز را انتخاب کنید: " + ways.map(\.name).joined(separator: "، ") + "."
             return
@@ -554,7 +590,7 @@ struct SubPanel: View {
                 note = err
                 return
             }
-            let (code, j) = await Gamefa.server("/sub?tg=1&nc=1", ["key": Gamefa.token, "plan": p.id, "attach": id, "way": sent, "v": Gamefa.version, "platform": "ios"], timeout: 40)
+            let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&pp=1", ["key": Gamefa.token, "plan": p.id, "attach": id, "way": sent, "v": Gamefa.version, "platform": "ios"], timeout: 40)
             Sub.heard(code, j)
             if code == 200, j["ok"] as? Bool == true {
                 answer = j

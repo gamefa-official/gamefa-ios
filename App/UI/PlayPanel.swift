@@ -242,6 +242,7 @@ struct PlayPanel: View {
                     .padding(.top, 8)
             }
             fullButtons
+            KButton("کمک بازی: کجا بودم؟ گیر کردم", icon: "lightbulb") { m.go("gamehelp") }.padding(.top, 8)
             let game = m.cfg.profileGame()
             GameOwnCard(game: game, name: game == PhoneTr.other ? OtherGameRow.name : m.cfg.gameName(game))
             if m.tvLost {

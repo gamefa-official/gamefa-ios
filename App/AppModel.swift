@@ -298,7 +298,7 @@ final class AppModel: ObservableObject {
     }
 
     /** More's screens, with their names */
-    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک"), ("phonetr", "ترجمهٔ خود گوشی")]
+    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک"), ("phonetr", "ترجمهٔ خود گوشی"), ("gamehelp", "کمک بازی")]
     static let screens: Set<String> = Set(["home", "source", "show", "more"] + moreScreens.map { $0.0 })
 
     /** to a screen: home, translator, source, show, more, or More's profile, areas, pages, snapshot */
@@ -340,6 +340,7 @@ final class AppModel: ObservableObject {
                 if state == .reading {
                     Dub.shared.game = cfg.profileGame()
                     Dub.shared.lines(l)
+                    Story.shared.lines(l, cfg.profileGame())
                 }
             }
         }
