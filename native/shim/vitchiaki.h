@@ -20,6 +20,9 @@ int vit_ps_init(const char *log_path);
 
 const char *vit_ps_error_string(int err);
 
+/** F282: a message to the PS5 made and read back as the stream does (0: it works; for the unit tests). */
+int vit_ps_messages_ok(void);
+
 // ---- the stream
 
 typedef struct VitPsSession VitPsSession;

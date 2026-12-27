@@ -41,11 +41,28 @@ set(CURL_USE_OPENSSL ON CACHE BOOL "" FORCE)
 set(PKG_CONFIG_EXECUTABLE IGNORE CACHE FILEPATH "" FORCE)
 set(libevent_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/libevent" CACHE PATH "" FORCE)
 
+# F282 (1.0.18): Google's ML Kit brings a nanopb of its own, another version with the same names; in one app the linker took one of the two for
+# both, and chiaki's messages to the PS5 could not be made ("protobuf encoding failed", the stream ended as it began). So chiaki's has its own names
+# (build-chiaki.sh checks that none is left).
+foreach(NAME
+		pb_close_string_substream pb_decode pb_decode_bool pb_decode_ex pb_decode_fixed32 pb_decode_fixed64 pb_decode_svarint
+		pb_decode_tag pb_decode_varint pb_decode_varint32 pb_default_field_callback pb_encode pb_encode_ex pb_encode_fixed32
+		pb_encode_fixed64 pb_encode_string pb_encode_submessage pb_encode_svarint pb_encode_tag pb_encode_tag_for_field
+		pb_encode_varint pb_field_iter_begin pb_field_iter_begin_const pb_field_iter_begin_extension
+		pb_field_iter_begin_extension_const pb_field_iter_find pb_field_iter_find_extension pb_field_iter_next
+		pb_get_encoded_size pb_istream_from_buffer pb_make_string_substream pb_ostream_from_buffer pb_read pb_release
+		pb_skip_field pb_write)
+	add_compile_definitions(${NAME}=vit_${NAME})
+endforeach()
+
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../third-party/chiaki-ng chiaki-ng)
 
 add_library(vitchiaki STATIC shim/vitchiaki.c)
 target_include_directories(vitchiaki PUBLIC shim)
 target_link_libraries(vitchiaki chiaki-lib)
+# (vit_ps_messages_ok: the messages to the PS5, for the unit tests)
+add_dependencies(vitchiaki chiaki-pb)
+target_include_directories(vitchiaki PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/chiaki-ng/lib/protobuf ${CMAKE_CURRENT_SOURCE_DIR}/../third-party/chiaki-ng/lib/src)
 
 # Remote Play over the internet (holepunch.c, not used by the app) waits on its sockets with
 # libevent, except on Android, where it uses plain select(): that way on iOS too (only this file;

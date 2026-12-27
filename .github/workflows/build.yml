@@ -71,7 +71,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Frameworks/VitChiaki.xcframework
-          key: chiaki-ios-${{ steps.chiaki.outputs.sha }}-${{ hashFiles('native/CMakeLists.txt', 'native/build-chiaki.sh', 'native/shim/**', 'native/cmake/**') }}
+          key: chiaki-ios-${{ steps.chiaki.outputs.sha }}-${{ hashFiles('native/CMakeLists.txt', 'native/build-chiaki.sh', 'native/shim/**', 'native/cmake/**', 'native/patches/**') }}
 
       - name: Build PS Remote Play
         if: steps.cache.outputs.cache-hit != 'true'

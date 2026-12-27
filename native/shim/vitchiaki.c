@@ -75,6 +75,38 @@ const char *vit_ps_error_string(int err)
 	return chiaki_error_string((ChiakiErrorCode)err);
 }
 
+// F282: 1.0.18 could make no message to the PS5 at all, and only a real console showed it
+#include <takion.pb.h>
+#include <pb_utils.h>
+
+int vit_ps_messages_ok(void)
+{
+	static char said[] = "Client Disconnecting";
+	tkproto_TakionMessage msg;
+	memset(&msg, 0, sizeof(msg));
+	msg.type = tkproto_TakionMessage_PayloadType_DISCONNECT;
+	msg.has_disconnect_payload = true;
+	msg.disconnect_payload.reason.arg = said;
+	msg.disconnect_payload.reason.funcs.encode = chiaki_pb_encode_string;
+	uint8_t buf[64];
+	pb_ostream_t out = pb_ostream_from_buffer(buf, sizeof(buf));
+	if(!pb_encode(&out, tkproto_TakionMessage_fields, &msg))
+		return 1;
+
+	char reason[64];
+	ChiakiPBDecodeBuf decoded = { 0 };
+	decoded.max_size = sizeof(reason) - 1;
+	decoded.buf = (uint8_t *)reason;
+	memset(&msg, 0, sizeof(msg));
+	msg.disconnect_payload.reason.arg = &decoded;
+	msg.disconnect_payload.reason.funcs.decode = chiaki_pb_decode_buf;
+	pb_istream_t in = pb_istream_from_buffer(buf, out.bytes_written);
+	if(!pb_decode(&in, tkproto_TakionMessage_fields, &msg))
+		return 2;
+	reason[decoded.size] = '\0';
+	return msg.type == tkproto_TakionMessage_PayloadType_DISCONNECT && strcmp(reason, said) == 0 ? 0 : 3;
+}
+
 // ---- the stream
 
 struct VitPsSession

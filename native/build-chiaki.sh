@@ -23,6 +23,15 @@ PLATFORMS="${PLATFORMS:-iphoneos iphonesimulator}"
 git -C "$CHIAKI" submodule update --init --depth 1 \
   third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
 
+# gamefa's fixes to chiaki-ng, applied once (F277: a crash as a stream starts)
+for P in "$ROOT"/native/patches/chiaki-*.patch; do
+  if git -C "$CHIAKI" apply -p1 --check "$P" 2>/dev/null; then
+    git -C "$CHIAKI" apply -p1 "$P" && echo "== patched: $(basename "$P")"
+  else
+    git -C "$CHIAKI" apply -p1 -R --check "$P" 2>/dev/null || { echo "patch does not apply: $P" >&2; exit 1; }
+  fi
+done
+
 # nanopb's generator, with Python's protobuf (in its own environment: the system's Python is managed)
 if [ ! -x "$BUILD/venv/bin/python3" ]; then
   python3 -m venv "$BUILD/venv"
@@ -130,6 +139,10 @@ for SDK in $PLATFORMS; do
   printf '   %s\n' "${LIBS[@]}"
   mkdir -p "$BUILD/lib-$SDK"
   libtool -static -no_warning_for_no_symbols -o "$BUILD/lib-$SDK/libVitChiaki.a" "${LIBS[@]}"
+  # (F282: no nanopb name that Google's ML Kit has too)
+  nm -gU "$BUILD/lib-$SDK/libVitChiaki.a" 2>/dev/null > "$BUILD/names-$SDK.txt" || true
+  grep -q ' T _vit_pb_encode$' "$BUILD/names-$SDK.txt" || { echo "chiaki's nanopb is not under its own names" >&2; exit 1; }
+  if grep -E ' _pb_' "$BUILD/names-$SDK.txt"; then echo "these names are ML Kit's too" >&2; exit 1; fi
 done
 
 # the headers Swift sees: the C layer only (no chiaki header)
