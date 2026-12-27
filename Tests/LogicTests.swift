@@ -267,6 +267,7 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Dub.kind("subtitles", "Okay then.", "re9"), .story)
         XCTAssertEqual(Dub.kind("phone", "Call me.", "gta6"), .texts)
         XCTAssertNil(Dub.kind("notices", "New message", "gta6"))
+        XCTAssertNil(Dub.kind("instructions", "Take out the Pinkertons", "rdr2"))
         for x in [Dub.Kind.street, .plain, .texts] {
             UserDefaults.standard.removeObject(forKey: "gamefa_dub_" + x.rawValue)
             XCTAssertFalse(x.isOn, x.rawValue)

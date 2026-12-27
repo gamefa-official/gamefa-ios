@@ -114,7 +114,9 @@ jobs:
           brew install xcodegen || true
 
       - name: The Xcode project
-        run: xcodegen generate
+        run: |
+          ci/mlkit-bundle.sh
+          xcodegen generate
 
       # (the Simulator up first, and a second try: on a slow machine the tests waited five minutes for it and were given up; the
       # app and its pictures are made all the same, the run's result is told at the end)
@@ -139,7 +141,7 @@ jobs:
               -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/dd \
               -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO > build/test-$TRY.log 2>&1
             STATUS=$?
-            grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* " build/test-$TRY.log | head -n 200
+            grep -E "error:|^PHONETR|Test Case .*(passed|failed)|Executed|\*\* " build/test-$TRY.log | head -n 200
             [ $STATUS -eq 0 ] && break
             xcrun xcresulttool get test-results summary --path build/tests.xcresult 2>&1 | head -c 6000
             cp ~/Library/Logs/DiagnosticReports/*.ips build/ 2>/dev/null

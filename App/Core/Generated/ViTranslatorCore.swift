@@ -1999,6 +1999,309 @@ public func FfiConverterTypeEngineListener_lower(_ value: EngineListener) -> UIn
 
 
 /**
+ * F271 (owner 2026-12-27): the phone's own small translator (Google's ML Kit), for the lines gamefa's server cannot give now and for
+ * any game that is not gamefa's own. Called from the engine's translating thread: block until it's done.
+ */
+public protocol PhoneTranslator: AnyObject, Sendable {
+    
+    /**
+     * may it translate now (switched on, its model here, the player's time running)?
+     */
+    func ready()  -> Bool
+    
+    /**
+     * is what it made of this line a moment ago up already?
+     */
+    func up(en: String, game: String)  -> Bool
+    
+    /**
+     * the line in Persian, or nothing fit to show
+     */
+    func line(en: String, game: String, why: String)  -> String?
+    
+}
+/**
+ * F271 (owner 2026-12-27): the phone's own small translator (Google's ML Kit), for the lines gamefa's server cannot give now and for
+ * any game that is not gamefa's own. Called from the engine's translating thread: block until it's done.
+ */
+open class PhoneTranslatorImpl: PhoneTranslator, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_vi_translator_ffi_fn_clone_phonetranslator(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_vi_translator_ffi_fn_free_phonetranslator(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * may it translate now (switched on, its model here, the player's time running)?
+     */
+open func ready() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_method_phonetranslator_ready(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * is what it made of this line a moment ago up already?
+     */
+open func up(en: String, game: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_method_phonetranslator_up(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(en),
+        FfiConverterString.lower(game),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * the line in Persian, or nothing fit to show
+     */
+open func line(en: String, game: String, why: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_method_phonetranslator_line(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(en),
+        FfiConverterString.lower(game),
+        FfiConverterString.lower(why),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfacePhoneTranslator {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfacePhoneTranslator = UniffiVTableCallbackInterfacePhoneTranslator(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypePhoneTranslator.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface PhoneTranslator: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypePhoneTranslator.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface PhoneTranslator: handle missing in uniffiClone")
+            }
+        },
+        ready: { (
+            uniffiHandle: UInt64,
+            uniffiOutReturn: UnsafeMutablePointer<Int8>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Bool in
+                guard let uniffiObj = try? FfiConverterTypePhoneTranslator.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.ready(
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterBool.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        up: { (
+            uniffiHandle: UInt64,
+            en: RustBuffer,
+            game: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<Int8>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Bool in
+                guard let uniffiObj = try? FfiConverterTypePhoneTranslator.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.up(
+                     en: try FfiConverterString.lift(en),
+                     game: try FfiConverterString.lift(game)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterBool.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        line: { (
+            uniffiHandle: UInt64,
+            en: RustBuffer,
+            game: RustBuffer,
+            why: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String? in
+                guard let uniffiObj = try? FfiConverterTypePhoneTranslator.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.line(
+                     en: try FfiConverterString.lift(en),
+                     game: try FfiConverterString.lift(game),
+                     why: try FfiConverterString.lift(why)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterOptionString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfacePhoneTranslator> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfacePhoneTranslator>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitPhoneTranslator() {
+    uniffi_vi_translator_ffi_fn_init_callback_vtable_phonetranslator(UniffiCallbackInterfacePhoneTranslator.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePhoneTranslator: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<PhoneTranslator>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = PhoneTranslator
+
+    public static func lift(_ handle: UInt64) throws -> PhoneTranslator {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return PhoneTranslatorImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: PhoneTranslator) -> UInt64 {
+         if let rustImpl = value as? PhoneTranslatorImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PhoneTranslator {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PhoneTranslator, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePhoneTranslator_lift(_ handle: UInt64) throws -> PhoneTranslator {
+    return try FfiConverterTypePhoneTranslator.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePhoneTranslator_lower(_ value: PhoneTranslator) -> UInt64 {
+    return FfiConverterTypePhoneTranslator.lower(value)
+}
+
+
+
+
+
+
+/**
  * The counts behind `StreamStats`, told by the app's stream code as it goes (any thread; each call
  * is a few atomic adds).
  */
@@ -6251,6 +6554,16 @@ public func setDeviceTranslator(translator: DeviceTranslator)  {try! rustCall() 
 }
 }
 /**
+ * The app's small translator (once, at start).
+ */
+public func setPhoneTranslator(translator: PhoneTranslator)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vi_translator_ffi_fn_func_set_phone_translator(
+        FfiConverterTypePhoneTranslator_lower(translator),uniffiCallStatus
+    )
+}
+}
+/**
  * A console kept as `ps_console_json` writes it; none if it's damaged.
  */
 public func psConsoleFromJson(json: String) -> PsLinkedConsole?  {
@@ -6680,6 +6993,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vi_translator_ffi_checksum_func_set_device_translator() != 39992) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vi_translator_ffi_checksum_func_set_phone_translator() != 32534) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vi_translator_ffi_checksum_func_ps_console_from_json() != 58671) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -6902,6 +7218,15 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vi_translator_ffi_checksum_method_enginelistener_on_event() != 7373) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vi_translator_ffi_checksum_method_phonetranslator_ready() != 63277) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_method_phonetranslator_up() != 19846) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vi_translator_ffi_checksum_method_phonetranslator_line() != 54417) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vi_translator_ffi_checksum_method_textrecognizer_recognize() != 23892) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -6992,6 +7317,7 @@ private let initializationResult: InitializationResult = {
 
     uniffiCallbackInitDeviceTranslator()
     uniffiCallbackInitEngineListener()
+    uniffiCallbackInitPhoneTranslator()
     uniffiCallbackInitTextRecognizer()
     uniffiCallbackInitXboxTokenListener()
     return InitializationResult.ok

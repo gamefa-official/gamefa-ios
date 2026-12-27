@@ -1823,6 +1823,7 @@ impl Reader {
                 mc.map.clear();
             }
             ctx.live.menu_failed.lock().unwrap_or_else(|e| e.into_inner()).clear();
+            ctx.live.menu_rough.lock().unwrap_or_else(|e| e.into_inner()).clear();
             if screen.is_some() {
                 hide_screen(&*ctx.sink, &ctx.live, &latest, &mut screen);
             }
@@ -1840,6 +1841,11 @@ impl Reader {
             for en in std::mem::take(&mut *ctx.live.menu_failed.lock().unwrap_or_else(|e| e.into_inner())) {
                 menu_asked.remove(&en);
             }
+        }
+        // (F263, #1759: the phone's own rough words for a talk's answers stayed up although the server's were there a moment later)
+        for en in rough_again(&mut ctx.live.menu_rough.lock().unwrap_or_else(|e| e.into_inner()), Instant::now()) {
+            seq_counter += 1;
+            let _ = jobs.send(Job { area: MENU_TEXT.into(), seq: seq_counter, en, phrases: Vec::new(), icons: Vec::new(), line_h: 0.0, en_start: Instant::now(), text_box: None, game_box: None, parts: Vec::new(), look: Vec::new(), recolor: false });
         }
         screens::use_words_for(&c.game(), &c.target_lang);
         let (frame, ocr_now, mut reads, size) = match input {
@@ -4215,7 +4221,7 @@ fn read_papers(ctx: &Context, c: &Config, f: &FrameData, ocr: &Ocr, jobs: &mpsc:
                     let (crop, ox, oy) = at.as_ref()?;
                     let mut words = ocr.recognize_checked(crop).ok()?.0;
                     if answers {
-                        ocr::only_yellow(crop, &mut words);
+                        ocr::choices(crop, &mut words, ((crate::witcher::LIST - crate::witcher::ANSWERS.0) * fw as f64) as u32);
                     }
                     for w in words.iter_mut() {
                         w.rect.0 += ox;
@@ -4871,6 +4877,21 @@ fn line_hands(ctx: &Context, latest: &Arc<Mutex<HashMap<String, u64>>>, present:
     tx
 }
 
+/// The menu's words shown in the phone's own simple translation that are asked of the server again now: twice at the most (4 and 12
+/// seconds after), a few at a time.
+fn rough_again(rough: &mut HashMap<String, (Instant, u8)>, now: Instant) -> Vec<String> {
+    const WAITS: [u64; 2] = [4, 12];
+    // (the time is pushed on: not asked at every frame while the answer is on its way)
+    let due = |r: &(Instant, u8)| WAITS.get(r.1 as usize - 1).is_some_and(|s| now.saturating_duration_since(r.0) >= Duration::from_secs(*s));
+    let got: Vec<String> = rough.iter().filter(|(_, r)| due(r)).map(|(en, _)| en.clone()).take(4).collect();
+    for en in &got {
+        if let Some(r) = rough.get_mut(en) {
+            r.0 = now + Duration::from_secs(20);
+        }
+    }
+    got
+}
+
 /// One line (or a menu's words) from the memory or the translator to the presenter. `alone`: side by side with others (see LINE_HANDS).
 fn translate_one(ctx: &Context, latest: &Mutex<HashMap<String, u64>>, present: &mpsc::Sender<PMsg>, tr: &mut Translator, c: &Config, job: Job, alone: bool) {
     let Context { live: shared, memory, sink, .. } = ctx;
@@ -4930,6 +4951,14 @@ fn translate_one(ctx: &Context, latest: &Mutex<HashMap<String, u64>>, present: &
             shared.menu_failed.lock().unwrap_or_else(|e| e.into_inner()).push(job.en.clone());
         } else {
             mc.map.insert(job.en.clone(), ar.trim().to_string());
+            drop(mc);
+            let mut again = shared.menu_rough.lock().unwrap_or_else(|e| e.into_inner());
+            if !hit && tr.rough {
+                let times = again.get(&job.en).map_or(0, |r| r.1);
+                again.insert(job.en.clone(), (Instant::now(), times + 1));
+            } else {
+                again.remove(&job.en);
+            }
         }
         return;
     }
@@ -5274,7 +5303,9 @@ fn translate_line(
             None => return (Err(anyhow::anyhow!(NOT_REMEMBERED)), false),
         },
     };
-    if let (false, Ok(segs)) = (hit, &result) {
+    // (Gamefa, F246: the phone's own simple translation is shown, never remembered)
+    let rough = !hit && via.tr.as_ref().is_some_and(|t| t.rough);
+    if let (false, false, Ok(segs)) = (hit, rough, &result) {
         let mut m = memory.lock().unwrap_or_else(|e| e.into_inner());
         // (translated for the language in use when the job started: if the player switched since,
         // it belongs to neither memory)
@@ -6449,6 +6480,11 @@ mod quick_talk_tests {
 
     /// A server that takes `ms` for each line; it tells how many it was asked.
     fn slow_server(ms: u64) -> (String, Arc<Mutex<Vec<String>>>) {
+        server_of(ms, 0)
+    }
+
+    /// The same, its first `rough` answers the phone's own simple translation.
+    fn server_of(ms: u64, rough: usize) -> (String, Arc<Mutex<Vec<String>>>) {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", l.local_addr().unwrap());
         let asked = Arc::new(Mutex::new(Vec::new()));
@@ -6477,9 +6513,11 @@ mod quick_talk_tests {
                         r.read_exact(&mut b).unwrap();
                         let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
                         let en: Vec<String> = v["q"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect();
+                        let first = seen.lock().unwrap().iter().filter(|t| **t == en[0]).count() < rough;
                         seen.lock().unwrap().extend(en.clone());
                         std::thread::sleep(Duration::from_millis(ms));
-                        let out = serde_json::json!({ "translatedText": en.iter().map(|t| format!("جمله {}", t.len())).collect::<Vec<_>>() }).to_string();
+                        let word = if first { "خام" } else { "جمله" };
+                        let out = serde_json::json!({ "translatedText": en.iter().map(|t| format!("{word} {}", t.len())).collect::<Vec<_>>(), "rough": first }).to_string();
                         let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{out}", out.len());
                     }
                 });
@@ -6523,6 +6561,56 @@ mod quick_talk_tests {
         let _ = std::fs::remove_dir_all(&tmp);
         let asked = asked.lock().unwrap().clone();
         (asked, shown)
+    }
+
+    /// F246 (owner 2026-12-26: "the phone's own translation, only to be shown"): it is kept nowhere: the same line is asked again, and
+    /// the server's own answer is the one remembered.
+    #[test]
+    fn f246_the_phones_own_translation_is_shown_and_never_kept() {
+        for game in ["gta6", "rdr2"] {
+            let (url, asked) = server_of(0, 2);
+            let tmp = std::env::temp_dir().join(format!("vi-rough-{game}-{}", std::process::id()));
+            let c = Config { target_lang: "fa".into(), engine: "libre".into(), libre_url: url, profile: game.into(), ..Config::default() };
+            let memory = Arc::new(Mutex::new(memory::Memory::load(tmp.clone(), "fa")));
+            let mut tr = Translator::new(tmp.clone());
+            let wanted = || true;
+            let mut one = || {
+                let mut via = Via { tr: Some(&mut tr), wanted: &wanted, hits: Vec::new(), recolor: false };
+                let (r, hit) = translate_line(&mut via, &c, &memory, "The bridge is out tonight.", &[], &[("bridge".into(), "#ffd25a".into())], &|_| {});
+                (r.unwrap().iter().map(|s| s.0.as_str()).collect::<String>(), hit)
+            };
+            let first = one();
+            assert!(first.0.contains("خام") && !first.1, "{first:?}");
+            assert!(one().0.contains("خام"));
+            assert!(memory.lock().unwrap().get("The bridge is out tonight.", &[], &[]).is_none(), "nothing of the phone's own is remembered");
+            let real = one();
+            assert!(real.0.contains("جمله") && !real.1, "{real:?}");
+            assert!(one().1, "the server's answer is remembered");
+            assert!(asked.lock().unwrap().iter().filter(|t| *t == "The bridge is out tonight.").count() == 3);
+            let _ = std::fs::remove_dir_all(&tmp);
+        }
+    }
+
+    /// F263 (#1759, a talk's answer in the phone's own clumsy words for as long as it was up, the server's there a moment later): asked
+    /// again after 4 and 12 seconds, no more; the server's takes its place and is then left alone.
+    #[test]
+    fn f263_a_menus_rough_words_are_asked_again() {
+        let mut m = HashMap::new();
+        let t = Instant::now();
+        m.insert("I doubt it.".to_string(), (t, 1u8));
+        assert!(rough_again(&mut m, t + ms(3900)).is_empty());
+        assert_eq!(rough_again(&mut m, t + ms(4000)), ["I doubt it."]);
+        assert!(rough_again(&mut m, t + ms(4100)).is_empty(), "on its way");
+        m.insert("I doubt it.".to_string(), (t + ms(5000), 2));
+        assert!(rough_again(&mut m, t + ms(12000)).is_empty());
+        assert_eq!(rough_again(&mut m, t + ms(17000)).len(), 1);
+        m.insert("I doubt it.".to_string(), (t + ms(18000), 3));
+        assert!(rough_again(&mut m, t + ms(99000)).is_empty(), "no internet: no more than that");
+        m.clear();
+        for i in 0..9 {
+            m.insert(format!("line {i}"), (t, 1));
+        }
+        assert_eq!([4000, 4100, 4200, 4300].map(|n| rough_again(&mut m, t + ms(n)).len()), [4, 4, 1, 0]);
     }
 
     #[test]

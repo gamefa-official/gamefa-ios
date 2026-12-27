@@ -1,6 +1,8 @@
 # built by native/build-*.sh
 /Frameworks/
 /native/build/
+# Google's resource bundle (ci/mlkit-bundle.sh)
+/App/MLKit/
 # made by XcodeGen from project.yml
 /VITranslator.xcodeproj/
 DerivedData/

@@ -31,6 +31,7 @@ pub mod pagescript;
 pub mod perf;
 pub mod phone;
 pub mod phone_read;
+pub mod phone_mt;
 /// the game's own emojis, to tell which one a phone's picture is (phone_read.rs)
 mod emoji_refs;
 pub mod chat;

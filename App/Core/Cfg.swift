@@ -214,7 +214,7 @@ final class Cfg {
     /// gamefa's own games (owner 2026-12-22: "four games allowed")
     /** a read area's name in Persian, the words of Android's areas page (AREA_FA); the player's own area keeps its name */
     static func areaName(_ a: NSDictionary?) -> String { areaFa[s(a, "id")] ?? L(s(a, "name")) }
-    private static let areaFa = ["subtitles": "زیرنویس بازی", "help": "کادر راهنمای بازی (بالا چپ)", "instructions": "هدف مأموریت (بالای صفحه)",
+    private static let areaFa = ["subtitles": "زیرنویس بازی", "help": "کادر راهنمای بازی (بالا چپ)", "instructions": "هدف مأموریت",
                                  "mission_card": "کارت مأموریت (نقشه و دوربین)", "phone": "پیام‌های گوشی (پیامک)",
                                  "notices": "خبر پیام‌ها (پایین راست)", "car_card": "کارت ماشین (پایین راست)"]
 

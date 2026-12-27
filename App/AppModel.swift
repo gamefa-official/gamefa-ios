@@ -173,6 +173,7 @@ final class AppModel: ObservableObject {
                 if let why = Sub.gone(code, j), t == Gamefa.token { loginEnded(why) }
             }
             await Sub.ask()
+            PhoneTr.shared.prepare()
             await checkVersion()
         }
     }
@@ -197,6 +198,8 @@ final class AppModel: ObservableObject {
             c = try CoreHost(recognizer: VisionRecognizer())
             // the free local translator ("local"): Apple's on-device translation
             setDeviceTranslator(translator: AppleTranslator())
+            // (F271: the lines gamefa's server cannot give now, and any game that is not gamefa's own)
+            setPhoneTranslator(translator: PhoneTr.shared)
         } catch {
             err = "\(error)"
             NSLog("the core didn't start: \(error)")
@@ -295,7 +298,7 @@ final class AppModel: ObservableObject {
     }
 
     /** More's screens, with their names */
-    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک")]
+    static let moreScreens: [(String, String)] = [("profile", "Game profile"), ("areas", "Read areas"), ("pages", "Game pages"), ("guide", "راهنما"), ("support", "پیام به پشتیبانی"), ("sub", "اشتراک"), ("phonetr", "ترجمهٔ خود گوشی")]
     static let screens: Set<String> = Set(["home", "source", "show", "more"] + moreScreens.map { $0.0 })
 
     /** to a screen: home, translator, source, show, more, or More's profile, areas, pages, snapshot */
@@ -485,6 +488,7 @@ final class AppModel: ObservableObject {
     }
 
     private func startNow() {
+        PhoneTr.shared.prepare()
         reconnect.reset()
         cancelWake()
         psWakeTried = false

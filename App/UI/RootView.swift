@@ -115,6 +115,7 @@ struct RootView: View {
                         case "guide": GuidePanel()
                         case "support": SupportPanel()
                         case "sub": SubPanel()
+                        case "phonetr": PhoneTrPanel()
                         case "show": ShowPanel()
                         case "more": MorePanel()
                         case "profile": ProfilePanel()

@@ -39,7 +39,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     /** What a line is, or nil: never said (a card, a notice). */
     static func kind(_ area: String, _ en: String, _ game: String) -> Kind? {
-        if textAreas.contains(area) { return .texts }
+        if textAreas.contains(area) { return game == "gta6" ? .texts : nil } // (F265: only GTA VI has the switch)
         if area != "subtitles" { return nil }
         if locals(en) { return .street }
         return game == "gta6" && (!named(en) || languageTag(en)) ? .plain : .story
@@ -91,7 +91,8 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
 
     /** The core's latest lines, oldest first, while translating. */
     func lines(_ all: [RecentLine]) {
-        guard Dub.on, let newest = all.map({ $0.id }).max() else { return }
+        // (F271: another game than gamefa's own has no voices, and nothing of it is asked of the server)
+        guard Dub.on, game != PhoneTr.other, let newest = all.map({ $0.id }).max() else { return }
         guard let last = lastId, newest >= last else {
             lastId = newest
             return
@@ -119,7 +120,8 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     }
 
     private func add(_ en: String, _ fa: String, _ area: String) {
-        guard let kind = Dub.kind(area, en, game) else { return }
+        // (F271: what the phone translated itself is given no voice: gamefa's own words come for it next time)
+        guard let kind = Dub.kind(area, en, game), !PhoneTr.shared.made(fa) else { return }
         if kind == .texts {
             say(en, fa, kind)
             return

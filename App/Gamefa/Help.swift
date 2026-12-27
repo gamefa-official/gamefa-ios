@@ -80,7 +80,7 @@ struct SupportPanel: View {
         Task { @MainActor in
             let perf = await Task.detached { core?.engine.perfJson() ?? "" }.value
             let tvs = await Task.detached { core?.pairedTvs().map { "\($0.name) \($0.online ? "online" : "offline")" }.joined(separator: ", ") ?? "" }.value
-            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nServer: \(Server.choice) \(Server.nowText)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nSubscription: \(Sub.line)\nXbox way: \(xboxWayLog())\nInstall: \(Install.summary)\nTV install: \(TvWaysState.shared.log.suffix(60).joined(separator: " | "))\nCore perf: \(perf.prefix(3000))\n"
+            let t = "Gamefa iOS \(Gamefa.version) · \(sys)\nLive: \(state)\nServer: \(Server.choice) \(Server.nowText)\nConsole: \(console)\nAreas: \(areas)\nTVs: \(tvs)\nDub: \(Dub.shared.status)\nPhone translation: \(PhoneTr.shared.report)\nSubscription: \(Sub.line)\nXbox way: \(xboxWayLog())\nInstall: \(Install.summary)\nTV install: \(TvWaysState.shared.log.suffix(60).joined(separator: " | "))\nCore perf: \(perf.prefix(3000))\n"
             let body: [String: Any] = ["kind": "support", "platform": "ios", "v": "iOS " + Gamefa.version, "device": Gamefa.device() + " · " + sys,
                                        "key": Gamefa.token, "text": t, "message": msg, "logcat": AppLog.tail()]
             let (code, j) = await Gamefa.server("/report", body, timeout: 40)
@@ -127,6 +127,11 @@ struct GuidePanel: View {
             "در تنظیمات زیرنویس بازی «Speaker Names» را روشن کنید؛ بدون نام گوینده دوبله پخش نمی‌شود.",
             "Kingdom Come: Deliverance II: زیرنویس و «Speaker name» در Settings › Game Settings هستند و «Speaker name» از اول خاموش است.",
             "دوبله از گوشی پخش می‌شود. صدای رسانهٔ گوشی را زیاد کنید.",
+        ]),
+        ("ترجمهٔ خود گوشی و بازی‌های دیگر", [
+            "وقتی اینترنت قطع باشد یا هوش مصنوعی گیمفا جواب ندهد، خود گوشی همان جمله را ترجمه می‌کند. ساده‌تر از ترجمهٔ گیمفاست، ذخیره نمی‌شود و دوبله ندارد.",
+            "مدلش (حدود ۳۰ مگابایت) یک بار خودش دانلود می‌شود. در «بیشتر» › «ترجمهٔ خود گوشی» آن را ببینید، امتحان کنید یا خاموش کنید.",
+            "بازی شما در فهرست نیست؟ زیر فهرست بازی‌ها «بازی‌های دیگر» را بزنید: زیرنویس انگلیسی پایین تصویر فارسی می‌شود. اگر زیرنویس بازی جای دیگری است، در «بیشتر» › «ناحیه‌های خواندن» جایش را عوض کنید.",
         ]),
         ("پیام‌های رایج", [
             "PS5 پیدا نشد: روشن باشد، روی همان وای‌فای باشد و در تنظیمات آیفون › گیمفا › Local Network روشن باشد.",
@@ -202,6 +207,8 @@ struct GamefaRows: View {
             if dub, GameOwn.switches(m.cfg.profileGame()) { DubMoreRows() }
             Line()
             SettingRow(icon: "star", label: "اشتراک", action: { m.go("sub") }) { Chevron() }
+            Line()
+            SettingRow(icon: "iphone", label: "ترجمهٔ خود گوشی", action: { m.go("phonetr") }) { Chevron() }
             Line()
             SettingRow(icon: "book", label: "راهنما", action: { m.go("guide") }) { Chevron() }
             Line()

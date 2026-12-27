@@ -161,13 +161,13 @@ struct PlayPanel: View {
             WarnBox(Self.gameNote)
             Button { pickGame = true } label: {
                 HStack {
-                    Text(list.first { $0.0 == now }?.1 ?? now).font(k.font(k.base + 1, .bold)).foregroundColor(k.text).multilineTextAlignment(.leading)
+                    Text(now == PhoneTr.other ? "انتخاب از فهرست بازی‌ها" : list.first { $0.0 == now }?.1 ?? now).font(k.font(k.base + 1, .bold)).foregroundColor(k.text).multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundColor(k.accentUi)
                 }
                 .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 54)
                 .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
-                .overlay(RoundedRectangle(cornerRadius: 11).stroke(Kit.brand, lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(now == PhoneTr.other ? k.line : Kit.brand, lineWidth: now == PhoneTr.other ? 1 : 2))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("games")
@@ -180,6 +180,7 @@ struct PlayPanel: View {
             }
             Text("برای دیدن همهٔ بازی‌ها روی نام بازی بزنید و فهرست را پایین بکشید.")
                 .font(k.font(k.base - 2)).foregroundColor(k.muted).fixedSize(horizontal: false, vertical: true)
+            OtherGameRow(on: now == PhoneTr.other)
             if let w = m.wrongGame, w.asked == now, list.contains(where: { $0.0 == w.game }) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("⚠ " + w.text).font(k.font(k.base, .bold)).foregroundColor(k.warn).fixedSize(horizontal: false, vertical: true)
@@ -242,7 +243,7 @@ struct PlayPanel: View {
             }
             fullButtons
             let game = m.cfg.profileGame()
-            GameOwnCard(game: game, name: m.cfg.gameName(game))
+            GameOwnCard(game: game, name: game == PhoneTr.other ? OtherGameRow.name : m.cfg.gameName(game))
             if m.tvLost {
                 Callout(L("The TV stopped getting translations while VI Translator was in the background.") + " "
                     + L("Keep VI Translator open on this phone while playing: the TV gets the translations from it, and iOS pauses apps in the background."), k.warn)

@@ -439,6 +439,67 @@ pub static GTR_NOTICE: std::sync::Mutex<String> = std::sync::Mutex::new(String::
 /// game chosen in the app is another one, empty when it fits. The app says it and offers to change it.
 pub static GTR_WRONG_GAME: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+/// The lines asked of gamefa's server (a LibreTranslate of its own, gtr); `doc`: a page's words, `said`: the line they are the end of.
+#[allow(clippy::too_many_arguments)]
+fn libre_ask(http: &reqwest::blocking::Client, libre_url: &str, libre_key: &str, to: &str, game: &str, doc: bool, said: Option<String>, texts: &[String]) -> std::result::Result<crate::phone_mt::Answer, crate::phone_mt::Refused> {
+    use crate::phone_mt::{Answer, Refused};
+    let mut body = json!({ "q": texts, "source": "en", "target": to, "format": "text" });
+    // (a document's words are asked for as such: gtr keeps a lone line of words back until more players saw it)
+    if doc {
+        body["page"] = json!("doc");
+    }
+    if !libre_key.is_empty() {
+        body["api_key"] = json!(libre_key);
+    }
+    // (Gamefa, another game, see config::MORE_GAMES: gtr keeps its lines apart from GTA VI's)
+    if game != "gta6" {
+        body["game"] = json!(game);
+        if let Some(said) = said {
+            body["said"] = json!(said);
+        }
+    }
+    // (Gamefa PC 0.1.39: app.gamefa.com, or app.diginoy.com while the first does not answer)
+    let lb = libre_url.trim_end_matches('/');
+    let gamefa = lb == crate::gamefa_net::MAIN;
+    let url = format!("{}/translate", if gamefa { crate::gamefa_net::base() } else { lb });
+    // Gamefa PC 0.1.28 (owner 2026-11-23: "when the day's dollar cap is full and the online translation stops, or a
+    // member's cap of lines is full, a message that they can use the offline translation"): gtr 0.30.1 sends a
+    // Persian notice with the reason; kept for the page, which shows it once a day
+    let resp = http.post(url).json(&body).send().map_err(|e| {
+        if gamefa {
+            crate::gamefa_net::failed();
+        }
+        Refused { code: 0, error: anyhow::Error::new(e).context("network error") }
+    })?;
+    let code = resp.status().as_u16();
+    if gamefa && crate::gamefa_net::cdn_failed(code) {
+        crate::gamefa_net::failed();
+    }
+    if gamefa && code == 403 {
+        crate::config::GAMEFA_KEY_REJECTED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let text = resp.text().unwrap_or_default();
+    let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if let Some(n) = v["notice"].as_str().filter(|n| !n.is_empty()) {
+        *GTR_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = n.to_string();
+    }
+    let good = (200..300).contains(&code);
+    if gamefa && good {
+        let wrong = if v["wrong_game"].is_object() { v["wrong_game"].to_string() } else { String::new() };
+        *GTR_WRONG_GAME.lock().unwrap_or_else(|e| e.into_inner()) = wrong;
+    }
+    if !good {
+        let why = v["error"].as_str().map(str::to_string).unwrap_or_else(|| text.chars().take(200).collect());
+        return Err(Refused { code, error: anyhow::anyhow!("HTTP {code}: {why}") });
+    }
+    let out = match &v["translatedText"] {
+        Value::Array(_) => strings(&v["translatedText"], |t| t.as_str()).map_err(|error| Refused { code: 0, error })?,
+        Value::String(s) => vec![s.clone()],
+        _ => return Err(Refused { code: 0, error: anyhow::anyhow!("Unexpected LibreTranslate reply") }),
+    };
+    Ok(Answer { out, reason: v["reason"].as_str().unwrap_or("").to_string(), rough: v["rough"] == true })
+}
+
 pub struct Translator {
     http: reqwest::blocking::Client,
     model_dir: PathBuf,
@@ -455,6 +516,11 @@ pub struct Translator {
     pub lines: u64,
     /// the offline model failed to download or load, when and why: not tried again on every line
     local_failed: Option<(Instant, String)>,
+    /// Gamefa, F246 (owner 2026-12-26: "the phone's own translation, only to be shown"): the last line came from the phone's simple
+    /// translator (phone_mt.rs): shown now, kept nowhere, so the server's own is taken when it can be had.
+    pub rough: bool,
+    ahead_rough: bool,
+    phone_server: crate::phone_mt::Server,
 }
 
 impl Translator {
@@ -464,7 +530,7 @@ impl Translator {
             .timeout(Duration::from_secs(20))
             .build()
             .expect("http client");
-        Self { http, model_dir, local: None, cache: HashMap::new(), ahead: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), cost_usd: 0.0, lines: 0, local_failed: None }
+        Self { http, model_dir, local: None, cache: HashMap::new(), ahead: HashMap::new(), phrase_words: HashMap::new(), lang: String::new(), history: VecDeque::new(), cost_usd: 0.0, lines: 0, local_failed: None, rough: false, ahead_rough: false, phone_server: crate::phone_mt::Server::default() }
     }
 
     /// `line` may contain button-icon placeholders "⟦n⟧" (see `ocr::text_with_icons`); `icons[n-1]` is
@@ -480,6 +546,7 @@ impl Translator {
         icons: &[String],
         status: &dyn Fn(String),
     ) -> Result<Segments> {
+        self.rough = false;
         // another target language: its own model, word lists and context
         if self.lang != cfg.target_lang {
             self.lang = cfg.target_lang.clone();
@@ -496,7 +563,9 @@ impl Translator {
         }
         let mut segs = self.translate_inner(cfg, &protected, phrases, icons, status)?;
         // (the phrasebook's hand-written lines carry no colours, and the translator may have missed one)
-        segs = self.recolor(cfg, segs, phrases, status);
+        if !self.rough {
+            segs = self.recolor(cfg, segs, phrases, status);
+        }
         if !terms.is_empty() {
             const AR_DIGITS: [char; 10] = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
             for seg in segs.iter_mut() {
@@ -617,7 +686,9 @@ impl Translator {
             }
         };
         self.lines += 1;
-        self.cache.insert(key, segs.clone());
+        if !self.rough {
+            self.cache.insert(key, segs.clone());
+        }
         Ok(segs)
     }
 
@@ -645,6 +716,9 @@ impl Translator {
                         variants.push(phrase.clone());
                     }
                     let Ok(out) = self.mt_batch(cfg, &variants, status) else { return segs };
+                    if self.rough {
+                        return segs;
+                    }
                     let w: Vec<String> =
                         out.iter().flat_map(|t| t.split_whitespace().map(ar_norm).collect::<Vec<_>>()).filter(|w| !w.is_empty()).collect();
                     self.phrase_words.insert(bare.to_lowercase(), w.clone());
@@ -692,8 +766,10 @@ impl Translator {
             let mut known = DOCUMENT.lock().unwrap_or_else(|e| e.into_inner());
             known.extend(texts.iter().cloned());
         }
+        self.rough = false;
         if let Ok(out) = self.mt_batch(cfg, &texts, &|_| {}) {
             if out.len() == texts.len() {
+                self.ahead_rough = self.rough;
                 self.ahead = texts.into_iter().zip(out).collect();
             }
         }
@@ -702,6 +778,7 @@ impl Translator {
     fn mt_batch(&mut self, cfg: &Config, texts: &[String], status: &dyn Fn(String)) -> Result<Vec<String>> {
         if let [t] = texts {
             if let Some(got) = self.ahead.remove(t).filter(|g| g != t) {
+                self.rough |= self.ahead_rough;
                 return Ok(vec![got]);
             }
         }
@@ -782,63 +859,20 @@ impl Translator {
             }
             "libre" => {
                 need(&cfg.libre_url, "LibreTranslate URL")?;
-                let mut body = json!({ "q": texts, "source": "en", "target": crate::langs::get(&cfg.target_lang).libre, "format": "text" });
-                // (a document's words are asked for as such: gtr keeps a lone line of words back until more players saw it)
-                if texts.iter().all(|t| DOCUMENT.lock().unwrap_or_else(|e| e.into_inner()).contains(t.to_string().as_str())) {
-                    body["page"] = json!("doc");
+                let doc = texts.iter().all(|t| DOCUMENT.lock().unwrap_or_else(|e| e.into_inner()).contains(t.to_string().as_str()));
+                let game = cfg.game().to_string();
+                let said = said_of(&texts.iter().map(|t| t.as_ref()).collect::<Vec<&str>>());
+                let (http, url, key, to, g) = (self.http.clone(), cfg.libre_url.clone(), cfg.libre_key.clone(), crate::langs::get(&cfg.target_lang).libre.to_string(), game.clone());
+                let ask = move |q: Vec<String>| libre_ask(&http, &url, &key, &to, &g, doc, said.filter(|_| q.len() == 1), &q);
+                // (F271: what the server cannot give now, the iPhone translates itself)
+                if let Some(p) = crate::phone_mt::get().filter(|p| game == crate::phone_mt::OTHER || p.ready()) {
+                    let (out, rough) = crate::phone_mt::translate(&self.phone_server, p.as_ref(), &game, texts, doc, ask)?;
+                    self.rough |= rough;
+                    return Ok(out);
                 }
-                if !cfg.libre_key.is_empty() {
-                    body["api_key"] = json!(cfg.libre_key);
-                }
-                // (Gamefa, another game, see config::MORE_GAMES: gtr keeps its lines apart from GTA VI's)
-                let game = cfg.game();
-                if game != "gta6" {
-                    body["game"] = json!(game);
-                    if let Some(said) = said_of(&texts.iter().map(|t| t.as_ref()).collect::<Vec<&str>>()) {
-                        body["said"] = json!(said);
-                    }
-                }
-                // (Gamefa PC 0.1.39: app.gamefa.com, or app.diginoy.com while the first does not answer)
-                let lb = cfg.libre_url.trim_end_matches('/');
-                let gamefa = lb == crate::gamefa_net::MAIN;
-                let url = format!("{}/translate", if gamefa { crate::gamefa_net::base() } else { lb });
-                // Gamefa PC 0.1.28 (owner 2026-11-23: "when the day's dollar cap is full and the online translation stops, or a
-                // member's cap of lines is full, a message that they can use the offline translation"): gtr 0.30.1 sends a
-                // Persian notice with the reason; kept for the page, which shows it once a day
-                let resp = match self.http.post(url).json(&body).send() {
-                    Ok(r) => r,
-                    Err(e) => {
-                        if gamefa {
-                            crate::gamefa_net::failed();
-                        }
-                        return Err(anyhow::Error::new(e).context("network error"));
-                    }
-                };
-                let code = resp.status();
-                if gamefa && crate::gamefa_net::cdn_failed(code.as_u16()) {
-                    crate::gamefa_net::failed();
-                }
-                if gamefa && code.as_u16() == 403 {
-                    crate::config::GAMEFA_KEY_REJECTED.store(true, std::sync::atomic::Ordering::Relaxed);
-                }
-                let text = resp.text().unwrap_or_default();
-                let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-                if let Some(n) = v["notice"].as_str().filter(|n| !n.is_empty()) {
-                    *GTR_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = n.to_string();
-                }
-                if gamefa && code.is_success() {
-                    let wrong = if v["wrong_game"].is_object() { v["wrong_game"].to_string() } else { String::new() };
-                    *GTR_WRONG_GAME.lock().unwrap_or_else(|e| e.into_inner()) = wrong;
-                }
-                if !code.is_success() {
-                    let why = v["error"].as_str().map(str::to_string).unwrap_or_else(|| text.chars().take(200).collect());
-                    bail!("HTTP {}: {why}", code.as_u16());
-                }
-                match &v["translatedText"] {
-                    Value::Array(_) => strings(&v["translatedText"], |t| t.as_str()),
-                    Value::String(s) => Ok(vec![s.clone()]),
-                    _ => bail!("Unexpected LibreTranslate reply"),
-                }
+                let a = ask(texts.to_vec()).map_err(|r| r.error)?;
+                self.rough |= a.rough;
+                Ok(a.out)
             }
             other => bail!("Unknown translator \"{other}\""),
         }

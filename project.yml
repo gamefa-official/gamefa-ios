@@ -13,13 +13,17 @@ packages:
   WebRTC:
     url: https://github.com/stasel/WebRTC
     exactVersion: 157.0.0
+  # F271: Google's on-device translation (ML Kit), its own binaries as Swift packages; its resource bundle: ci/mlkit-bundle.sh
+  MLKit:
+    url: https://github.com/d-date/google-mlkit-swiftpm
+    exactVersion: 9.0.4
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.16"
+    MARKETING_VERSION: "1.0.17"
     # the version the app shows: "dev" unless the TestFlight workflow passes the build's
     VIT_VERSION_LABEL: "$(MARKETING_VERSION)"
-    CURRENT_PROJECT_VERSION: "23"
+    CURRENT_PROJECT_VERSION: "24"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -37,6 +41,8 @@ targets:
       - framework: Frameworks/VitChiaki.xcframework
         embed: false
       - package: WebRTC
+      - package: MLKit
+        product: MLKitTranslate
       - sdk: VideoToolbox.framework
       - sdk: CoreMedia.framework
       - sdk: CoreVideo.framework
@@ -89,7 +95,7 @@ targets:
         PRODUCT_NAME: VITranslator
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        OTHER_LDFLAGS: ["-lc++", "-lresolv", "-lz"]
+        OTHER_LDFLAGS: ["-lc++", "-lresolv", "-lz", "-ObjC"]
         SWIFT_OBJC_BRIDGING_HEADER: ""
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
   VITranslatorTests:

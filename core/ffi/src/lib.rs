@@ -92,6 +92,38 @@ pub fn set_device_translator(translator: Arc<dyn DeviceTranslator>) {
     vi_translator_core::translate::set_device_mt(Arc::new(DeviceMtAdapter(translator)));
 }
 
+/// F271 (owner 2026-12-27): the phone's own small translator (Google's ML Kit), for the lines gamefa's server cannot give now and for
+/// any game that is not gamefa's own. Called from the engine's translating thread: block until it's done.
+#[uniffi::export(with_foreign)]
+pub trait PhoneTranslator: Send + Sync {
+    /// may it translate now (switched on, its model here, the player's time running)?
+    fn ready(&self) -> bool;
+    /// is what it made of this line a moment ago up already?
+    fn up(&self, en: String, game: String) -> bool;
+    /// the line in Persian, or nothing fit to show
+    fn line(&self, en: String, game: String, why: String) -> Option<String>;
+}
+
+struct PhoneMtAdapter(Arc<dyn PhoneTranslator>);
+
+impl vi_translator_core::phone_mt::PhoneMt for PhoneMtAdapter {
+    fn ready(&self) -> bool {
+        self.0.ready()
+    }
+    fn up(&self, en: &str, game: &str) -> bool {
+        self.0.up(en.to_string(), game.to_string())
+    }
+    fn line(&self, en: &str, game: &str, why: &str) -> Option<String> {
+        self.0.line(en.to_string(), game.to_string(), why.to_string())
+    }
+}
+
+/// The app's small translator (once, at start).
+#[uniffi::export]
+pub fn set_phone_translator(translator: Arc<dyn PhoneTranslator>) {
+    vi_translator_core::phone_mt::set(Arc::new(PhoneMtAdapter(translator)));
+}
+
 /// A line read and translated, to show (or, with an empty `text` and no `error`, the area to clear).
 #[derive(uniffi::Record, Clone, Debug)]
 pub struct TranslatedLine {

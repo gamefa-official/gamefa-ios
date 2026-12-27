@@ -15,6 +15,8 @@ enum GameOwn {
         switch game {
         case "gta6": return "زیرنویس گفت‌وگوها، پیامک‌ها، هدف مأموریت و راهنمای بازی؛ منوها و اعلان‌ها اگر روشنشان کنید."
         case "witcher3": return "زیرنویس گفت‌وگوها، جواب‌هایی که گرالت انتخاب می‌کند، داستان مأموریت‌ها، دفترچه (شخصیت‌ها، هیولاها، کتاب‌ها)، نامه‌ها و یادداشت‌ها."
+        case "rdr2": return "زیرنویس گفت‌وگوها و نوشتهٔ مأموریت پایین صفحه."
+        case "other": return "زیرنویس انگلیسی پایین تصویر، در هر بازی دیگری؛ با ترجمهٔ سادهٔ خود گوشی."
         case "re9": return "زیرنویس گفت‌وگوها، پرونده‌ها، تابلوها، یادداشت‌ها و توضیح وسیله‌ها."
         default: return "زیرنویس گفت‌وگوها."
         }
@@ -28,7 +30,9 @@ enum GameOwn {
     static func setup(_ game: String) -> String {
         switch game {
         case "gta6": return "زیرنویس انگلیسی و نام گوینده روشن باشند: Settings › Language › Speaker Names."
+        case "other": return "زبان متن بازی English و زیرنویس (Subtitles) روشن باشد. اگر زیرنویس بازی پایین تصویر نیست، جای آن را در «ناحیه‌های خواندن» عوض کنید."
         case "witcher3", "eldenring": return "زیرنویس انگلیسی روشن باشد."
+        case "rdr2": return "Settings › Display: «Subtitles» و «Subtitles Speaker Name» روشن باشند؛ بازی گزینه‌ای برای اندازهٔ زیرنویس ندارد."
         case "kcd2": return "Settings › Game Settings: گزینهٔ «Dialogue and cutscene subtitles» و «Speaker name» روشن باشند. «Speaker name» از اول خاموش است."
         case "crimson": return "زیرنویس انگلیسی روشن باشد؛ نام گوینده خودش می‌آید."
         case "pbz": return "زبان متن را English بگذارید (صدا و متن جدا تنظیم می‌شوند) و زیرنویس روشن باشد."
@@ -37,7 +41,8 @@ enum GameOwn {
     }
 
     static func rows(_ game: String) -> [(String, String)] {
-        [("فارسی می‌شود", reads(game)), ("دوبله", voice(game)), ("در تنظیمات خود بازی", setup(game))]
+        // (F271: «بازی‌های دیگر» has no dub)
+        [("فارسی می‌شود", reads(game)), ("دوبله", voice(game)), ("در تنظیمات خود بازی", setup(game))].filter { game != "other" || $0.0 != "دوبله" }
     }
 }
 
