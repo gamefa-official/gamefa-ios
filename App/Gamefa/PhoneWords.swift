@@ -20,7 +20,7 @@ struct RX {
         return at == 0 ? s : out + n.substring(from: at)
     }
 
-    func with(_ s: String, _ to: String) -> String { each(s) { _, g in P.filled(to, g) } }
+    func with(_ s: String, _ to: String) -> String { each(s) { _, g in RX.filled(to, g) } }
 
     /** "$1" in [to] is [g]: by the letters' codes, for a half-space after it belongs to the 1 for Swift ("$1" was left in the line) */
     static func filled(_ to: String, _ g: String) -> String {
@@ -152,7 +152,7 @@ enum PhoneWords {
         if letters.count >= 6, s.contains(" "), Double(letters.filter { $0.isUppercase }.count) > Double(letters.count) * 0.75 { s = upperFirst(s.lowercased()) }
         for p in spoken + mild {
             s = p.re.each(s) { all, g in
-                let t = p.to.replacingOccurrences(of: "$1", with: g)
+                let t = RX.filled(p.to, g)
                 return all.first?.isUppercase == true ? upperFirst(t) : t
             }
         }
