@@ -218,7 +218,7 @@ final class Cfg {
                                  "mission_card": "کارت مأموریت (نقشه و دوربین)", "phone": "پیام‌های گوشی (پیامک)",
                                  "notices": "خبر پیام‌ها (پایین راست)", "car_card": "کارت ماشین (پایین راست)"]
 
-    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson"]
+    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson", "ac2", "acodyssey", "acvalhalla", "arkhamcity", "arkhamorigins", "bioshock", "codcw", "deadspace", "deadspace2", "ds1", "doomda", "ff7r", "tsushima", "gow2018", "gow3", "hfw", "hzd", "mafia2", "mafia1", "mafiaold", "mk1", "re2", "re3", "re4", "re7", "re8", "returnal", "risetr", "spiderman", "miles", "tombraider", "uncharted3", "uncharted4"]
 
     /// The game chosen in Play: the player's own profile last used for it, or the built-in one.
     func playGame(_ game: String, _ d: UserDefaults = .standard) {

@@ -21,6 +21,31 @@ struct LiveFull: View {
     @State private var hidden = Prefs.liveBarHidden
     /** for a moment after the bar went away, and at the start without it: how it comes back */
     @State private var hint = false
+    /** 1.0.20 (F284): the answers to choose from and the papers, while the game shows them */
+    @State private var doc: [String] = []
+    @State private var asking = false
+    private let clock = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+
+    /** F284 (support #1847: "the answers to choose from are not translated on the full screen"): what the core reads outside the
+        subtitles and draws on the TV (The Witcher 3's answers, books and notes, Resident Evil's files): the overlay's "help" with a "doc". */
+    static func document(_ json: String) -> [String] {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any], let h = o["help"] as? [String: Any], let rows = h["doc"] as? [[String: Any]] else { return [] }
+        let dot = h["look"] as? String == "answers" ? "• " : ""
+        return rows.compactMap { b in
+            let t = ((b["t"] as? [String]) ?? []).joined(separator: " ").replacingOccurrences(of: "🎮", with: "").trimmingCharacters(in: .whitespaces)
+            // (one still in English is not here yet)
+            return t.unicodeScalars.contains { (0x0622...0x06CC).contains($0.value) } ? dot + t : nil
+        }
+    }
+
+    private func askDocument() {
+        guard !asking, m.state == .reading, let core = m.core else { if m.state != .reading && !doc.isEmpty { doc = [] }; return }
+        asking = true
+        m.io.async {
+            let d = Self.document(core.engine.overlayStateJson())
+            DispatchQueue.main.async { asking = false; if d != doc { doc = d } }
+        }
+    }
 
     static let minSize = 16.0, maxSize = 72.0, step = 4.0
     /** at most this many lines on screen (the newest) */
@@ -42,12 +67,24 @@ struct LiveFull: View {
                         ForEach(Array(ls.enumerated()), id: \.element.id) { i, l in
                             line(l, rtl: rtl, latest: i == ls.count - 1)
                         }
+                        if !doc.isEmpty {
+                            VStack(alignment: .leading, spacing: size * 0.35) {
+                                ForEach(doc.indices, id: \.self) { i in
+                                    Text(doc[i]).font(.system(size: max(size * 0.72, 15), weight: .semibold)).foregroundColor(Kit.c(0xf3d36b))
+                                        .lineSpacing(size * 0.15).frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .environment(\.layoutDirection, .rightToLeft)
+                            .padding(.horizontal, 20).padding(.vertical, 14)
+                            .background(Color.white.opacity(0.08))
+                        }
                         Color.clear.frame(height: 1).id("end")
                     }
                     .frame(maxWidth: .infinity, minHeight: 0, alignment: .bottom)
                 }
                 .defaultScrollAnchorBottom()
                 .onChange(of: ls.last?.id) { _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                .onChange(of: doc) { _ in proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: size) { _ in proxy.scrollTo("end", anchor: .bottom) }
                 .onAppear { proxy.scrollTo("end", anchor: .bottom) }
             }
@@ -65,6 +102,7 @@ struct LiveFull: View {
                     .allowsHitTesting(false)
             }
         }
+        .onReceive(clock) { _ in askDocument() }
         .task(id: hidden) {
             guard hidden else { return }
             hint = true

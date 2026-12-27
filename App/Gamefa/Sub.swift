@@ -531,7 +531,7 @@ struct SubPanel: View {
             H3("پرداخت‌های من")
             ForEach(Array(l.enumerated()), id: \.offset) { _, p in
                 let why = p["why"] as? String ?? ""
-                Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0)) · \(p["plan"] as? String ?? "") · \(Sub.paid(p)) · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
+                Muted("\(Sub.day((p["at"] as? NSNumber)?.doubleValue ?? 0))، \(p["plan"] as? String ?? "") (\(Sub.paid(p))) · \(p["text"] as? String ?? "")" + (why.isEmpty ? "" : ": " + why), small: true)
                 if p["pic"] as? Bool == true { see(p) }
             }
         }

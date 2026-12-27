@@ -241,8 +241,22 @@ struct PickSheet: View {
     let changed: (String) -> Void
     @State private var bottoms: [Int: CGFloat] = [:]
     @State private var height: CGFloat = 0
+    @State private var asked = ""
 
-    private var below: Int { height == 0 ? 0 : options.indices.filter { (bottoms[$0] ?? .infinity) > height + 14 }.count }
+    /// 1.0.19 (forty-six games): the places of the names with every word asked in them ("god war", "rdr", "evil 4"; as on Android)
+    static func found(_ names: [String], _ q: String) -> [Int] {
+        let digits = Dictionary(uniqueKeysWithValues: zip("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+        let words = String(q.lowercased().map { digits[$0] ?? $0 }).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return names.indices.filter { i in
+            let n = names[i].lowercased().replacingOccurrences(of: "ö", with: "o")
+            let short = n.split { !$0.isLetter && !$0.isNumber }.map { $0.first!.isNumber ? String($0) : String($0.prefix(1)) }.joined()
+            return words.allSatisfy { n.contains($0) || short.hasPrefix($0) || ($0.count > 1 && short.contains($0)) }
+        }
+    }
+
+    private var shown: [Int] { options.count > 20 ? Self.found(options.map(\.1), asked) : Array(options.indices) }
+
+    private var below: Int { height == 0 ? 0 : shown.filter { (bottoms[$0] ?? .infinity) > height + 14 }.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -253,11 +267,19 @@ struct PickSheet: View {
             }
             .padding(.horizontal, 18).padding(.top, 20).padding(.bottom, 10)
             if !note.isEmpty { WarnBox(note).padding(.horizontal, 14).padding(.bottom, 10) }
+            if options.count > 20 {
+                TextField("جست‌وجو در نام \(unit)ها (انگلیسی)", text: $asked)
+                    .font(k.font(k.base)).foregroundColor(k.text).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .padding(.horizontal, 14).frame(minHeight: 46)
+                    .background(RoundedRectangle(cornerRadius: 9).fill(k.panel2)).overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line))
+                    .padding(.horizontal, 14).padding(.bottom, 10).accessibilityIdentifier("search")
+            }
             Rectangle().fill(k.line).frame(height: 1)
             ScrollViewReader { go in
                 ScrollView(showsIndicators: true) {
                     VStack(spacing: 2) {
-                        ForEach(options.indices, id: \.self) { i in
+                        if shown.isEmpty { Text("چیزی با این نام در فهرست نیست.").font(k.font(k.base - 1)).foregroundColor(k.muted).padding(14) }
+                        ForEach(shown, id: \.self) { i in
                             row(i).id(i)
                                 .background(GeometryReader { g in
                                     Color.clear.preference(key: RowEnds.self, value: [i: g.frame(in: .named("pick")).maxY])
@@ -276,7 +298,7 @@ struct PickSheet: View {
                 }
                 if below > 0 {
                     let n = below
-                    Button { withAnimation { go.scrollTo(options.count - 1, anchor: .bottom) } } label: {
+                    Button { withAnimation { go.scrollTo(shown.last ?? 0, anchor: .bottom) } } label: {
                         Text("▼  \(PickSheet.fa(n)) \(unit) دیگر پایین‌تر").font(k.font(k.base, .bold)).foregroundColor(.white)
                             .frame(maxWidth: .infinity, minHeight: 44).background(Kit.brand)
                     }
