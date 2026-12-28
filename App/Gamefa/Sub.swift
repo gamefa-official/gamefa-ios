@@ -462,7 +462,7 @@ struct SubPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 // (owner 2026-12-23: "an icon before the number, not the copy button; and write: to copy, press the icon")
-                if c.numbers.contains(where: { $0.copy }) { Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "ایمیل") بزنید.", small: true) }
+                if c.numbers.contains(where: { $0.copy }) { Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "آیدی") بزنید.", small: true) }
                 ForEach(c.numbers) { n in
                     Muted(n.label, small: true).padding(.top, 8)
                     HStack(spacing: 10) {
