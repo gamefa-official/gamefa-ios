@@ -218,7 +218,7 @@ final class Cfg {
                                  "mission_card": "کارت مأموریت (نقشه و دوربین)", "phone": "پیام‌های گوشی (پیامک)",
                                  "notices": "خبر پیام‌ها (پایین راست)", "car_card": "کارت ماشین (پایین راست)"]
 
-    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson", "ac2", "acodyssey", "acvalhalla", "arkhamcity", "arkhamorigins", "bioshock", "codcw", "deadspace", "deadspace2", "ds1", "doomda", "ff7r", "tsushima", "gow2018", "gow3", "hfw", "hzd", "mafia2", "mafia1", "mafiaold", "mk1", "re2", "re3", "re4", "re7", "re8", "returnal", "risetr", "spiderman", "miles", "tombraider", "uncharted3", "uncharted4"]
+    static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson", "plague1", "plague2", "alanwake2", "alanwakean", "ac2", "acodyssey", "acvalhalla", "arkhamcity", "arkhamorigins", "bioshock", "codcw", "callisto", "clairobscur", "control", "deadspace", "deadspace2", "ds1", "dispatch", "doomda", "ff7r", "tsushima", "yotei", "gow2018", "gow3", "hellblade1", "hfw", "hzd", "mafia2", "mafia1", "mafiaold", "metro2033", "metroexodus", "mk1", "pragmata", "re2", "re3", "re4", "re5", "re6", "re7", "re1", "re8", "returnal", "risetr", "saros", "hellblade2", "silenthillf", "townfall", "soma", "southmidnight", "spiderman", "miles", "wakesdeep", "tombraider", "uncharted3", "uncharted4"]
 
     /// The game chosen in Play: the player's own profile last used for it, or the built-in one.
     func playGame(_ game: String, _ d: UserDefaults = .standard) {

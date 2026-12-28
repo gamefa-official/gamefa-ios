@@ -203,7 +203,7 @@ enum Sub {
  * or card 2"; the bank's logo; the payment's kind said with the receipt): gtr 0.65.0's `pay`; the cards alone from a server before it.
  */
 struct PayTo {
-    struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String }
+    struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String; var copy = true /* gtr 0.82.2, PayPal's «با پشتیبانی تماس بگیرید»: words, nothing to copy */ }
     /** plan, way, amount (owner 2026-12-27: "PayPal too, 5 dollars, for a year only"): it is for that plan only, says the payment's kind itself, has its own money */
     struct Place: Identifiable { let id: Int; let title: String; let who: String; let logo: String; let numbers: [Number]; var plan = "", way = "", amount = "" }
     struct Way: Identifiable { let id: String; let name: String; let note: String }
@@ -219,7 +219,7 @@ struct PayTo {
             ways = (p["ways"] as? [[String: Any]] ?? []).map { Way(id: t($0, "id"), name: t($0, "name"), note: t($0, "note")) }
             places = (p["places"] as? [[String: Any]] ?? []).enumerated().map { n, c in
                 Place(id: n, title: t(c, "title"), who: t(c, "who"), logo: t(c, "logo"), numbers: (c["numbers"] as? [[String: Any]] ?? []).map {
-                    Number(id: t($0, "number"), label: t($0, "label"), show: t($0, "show"), note: t($0, "note"))
+                    Number(id: t($0, "number"), label: t($0, "label"), show: t($0, "show"), note: t($0, "note"), copy: $0["copy"] as? Bool ?? true)
                 }, plan: t(c, "plan"), way: t(c, "way"), amount: t(c, "amount"))
             }.filter { !$0.numbers.isEmpty }
             return
@@ -462,17 +462,17 @@ struct SubPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 // (owner 2026-12-23: "an icon before the number, not the copy button; and write: to copy, press the icon")
-                Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "ایمیل") بزنید.", small: true)
+                if c.numbers.contains(where: { $0.copy }) { Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "ایمیل") بزنید.", small: true) }
                 ForEach(c.numbers) { n in
                     Muted(n.label, small: true).padding(.top, 8)
                     HStack(spacing: 10) {
-                        Button { copy(n.id, n.id) } label: {
+                        if n.copy { Button { copy(n.id, n.id) } label: {
                             Image(systemName: copied == n.id ? "checkmark" : "doc.on.doc").font(.system(size: 18)).foregroundColor(k.accentUi)
                                 .frame(width: 44, height: 44)
                                 .background(RoundedRectangle(cornerRadius: 12).fill(k.panel2))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("کپی " + n.label)
+                        .accessibilityLabel("کپی " + n.label) }
                         Text(n.show).font(k.font(n.show.count > 22 ? k.base - 1 : k.base + 4, .bold)).foregroundColor(k.text)
                             .environment(\.layoutDirection, .leftToRight)
                             .lineLimit(1).minimumScaleFactor(0.5)

@@ -394,10 +394,20 @@ struct SaidOnce {
         s.lowercased().filter { !"‘’'".contains($0) }.split { !(($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9")) }.map(String.init)
     }
 
+    /// F288 (support #1863, Uncharted 4: "and not to beat on my inmates." then "andnot to beat ... But here we are" was said twice): two words read as one
+    private static func parted(_ w: [String], _ like: [String]) -> [String] {
+        w.flatMap { x -> [String] in
+            if like.contains(x) || like.count < 2 { return [x] }
+            guard let i = (0 ..< like.count - 1).first(where: { like[$0] + like[$0 + 1] == x }) else { return [x] }
+            return [like[i], like[i + 1]]
+        }
+    }
+
     /// nearly all the words of the shorter one, in their order, are in the longer one, and it is at least 60% of it
     private static func partOf(_ a: String, _ b: String) -> Bool {
         func size(_ w: [String]) -> Int { w.reduce(0) { $0 + $1.count } }
-        var x = wordsOf(a), y = wordsOf(b)
+        let wa = wordsOf(a), wb = wordsOf(b)
+        var x = parted(wa, wb), y = parted(wb, wa)
         if size(x) > size(y) { swap(&x, &y) }
         if x.count < 3 || size(x) < 10 || Double(size(x)) < 0.6 * Double(size(y)) { return false }
         var row = [Int](repeating: 0, count: y.count + 1)

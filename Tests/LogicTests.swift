@@ -284,6 +284,7 @@ final class LogicTests: XCTestCase {
             ("Jason: We should get out of here before", "Jason: We should get out of here before they come."),
             ("Get in the car right now.", "Jason: Get in the car right now."), ("Jason: Get in the car right now.", "Get in the car right now."),
             ("Lucla: Get in the car right now.", "Lucia: Get in the car right now."), ("EESAME Jason: Get in the car right now.", "Jason: Get in the car right now."),
+            ("and not to beat on my inmates.", "andnot to beat on my inmates. But here we are.."), // F288
         ] { XCTAssertTrue(SaidOnce.same(a, "", b, ""), a + " / " + b) }
         XCTAssertTrue(SaidOnce.same("Cal: Yeah, alnght buddy boy", "کال: آره، باشه رفیق", "Cal: Yeah alright, bud", "کال: آره باشه رفیق"))
         for (a, b) in [
@@ -341,11 +342,12 @@ final class LogicTests: XCTestCase {
         let n: [[String: Any]] = [["label": "x", "number": "1", "show": "1"]]
         let p = PayTo(["pay": ["how": "a", "ways": [["id": "number", "name": "x"], ["id": "sheba", "name": "y"], ["id": "paypal", "name": "PayPal"]],
                                "places": [["title": "بانک", "who": "w", "plan": "", "way": "", "amount": "", "numbers": n],
-                                          ["title": "PayPal", "who": "w", "plan": "m12", "way": "paypal", "amount": "۵ دلار", "numbers": n]]] as [String: Any]])
+                                          ["title": "PayPal", "who": "w", "plan": "m12", "way": "paypal", "amount": "۵ دلار", "numbers": [["label": "x", "number": "با پشتیبانی تماس بگیرید", "show": "با پشتیبانی تماس بگیرید", "copy": false]]]]] as [String: Any]])
         XCTAssertEqual(p.waysAt(0).map(\.id), ["number", "sheba"])
         XCTAssertTrue(p.waysAt(1).isEmpty)
         XCTAssertEqual([p.placeFor("m1", 1), p.placeFor("m12", 1), p.placeFor("m1", 0)], [0, 1, 0])
         XCTAssertEqual(p.places[1].amount, "۵ دلار")
+        XCTAssertEqual(p.places.map { $0.numbers[0].copy }, [true, false])   // (owner 2026-12-28: no e-mail, "contact the support": nothing to copy)
         XCTAssertEqual(Sub.paid(["price": 0, "amount": "۵ دلار"]), "۵ دلار")
         XCTAssertTrue(Sub.paid(["price": 150000, "amount": ""]).hasSuffix(" تومان"))
     }
