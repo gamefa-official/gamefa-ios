@@ -30,9 +30,19 @@ struct SupportPanel: View {
     @State private var sending = false
     @State private var note = ""
     @State private var replies: [(id: Int, question: String, text: String)] = []
+    /** 1.0.22 (owner 2026-12-29): two tabs, the message and the games asked for */
+    @State private var part = "message"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Segmented(options: [("message", "پیام به پشتیبانی"), ("wish", "بازی پیشنهادی")], value: part) { part = $0 }
+            if part == "wish" { WishPart() } else { message }
+        }
+        .padding(.top, 8)
+        .task { await load() }
+    }
+
+    @ViewBuilder private var message: some View {
             Muted("مشکل را کامل بنویسید؛ وضعیت برنامه هم خودش فرستاده می‌شود. جواب‌ها را در «تاریخچهٔ جواب‌های پشتیبانی» (همین پایین) می‌توانید ببینید.")
             TextEditor(text: $text)
                 .font(k.font(k.base)).foregroundColor(k.text)
@@ -53,9 +63,6 @@ struct SupportPanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                 }
             }
-        }
-        .padding(.top, 8)
-        .task { await load() }
     }
 
     private func load() async {
@@ -91,6 +98,88 @@ struct SupportPanel: View {
             } else {
                 note = "پیام ارسال نشد. " + Gamefa.failText(code)
             }
+        }
+    }
+}
+
+/**
+ * 1.0.22 (owner 2026-12-29: "a part for the names of suggested games, so I see which one is asked for most"): the games this member
+ * would like in the app, up to the server's own number of them (gtr 0.83.0 /wish).
+ */
+struct Wish {
+    struct Game: Identifiable { let id: String; let name: String; let have: Bool }
+    let max: Int
+    let mine: [Game]
+    let said: String, error: String
+
+    /** nil: not an answer of the server */
+    init?(_ j: [String: Any]) {
+        guard let a = j["mine"] as? [[String: Any]] else { return nil }
+        max = (j["max"] as? NSNumber)?.intValue ?? 5
+        mine = a.map { Game(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "", have: $0["have"] as? Bool ?? false) }
+        said = j["said"] as? String ?? ""
+        error = j["error"] as? String ?? ""
+    }
+
+    static func path(_ key: String, add: String = "", del: String = "") -> String {
+        func e(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? "" }
+        return "/wish?p=ios&key=" + e(key) + (add.isEmpty ? "" : "&add=" + e(add)) + (del.isEmpty ? "" : "&del=" + e(del))
+    }
+}
+
+struct WishPart: View {
+    @Environment(\.kit) var k
+    @State private var name = ""
+    @State private var busy = false
+    @State private var note = ""
+    @State private var state: Wish?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Muted("دوست دارید کدام بازی به گیمفا اضافه شود؟ اسمش را فارسی یا انگلیسی بنویسید. پیشنهادها شمرده می‌شوند؛ پیشنهاد به معنی اضافه شدن حتمی نیست.")
+            TextField("مثلاً: Days Gone یا دیز گان", text: $name)
+                .font(k.font(k.base)).foregroundColor(k.text)
+                .autocorrectionDisabled().submitLabel(.send).onSubmit { add() }
+                .padding(.horizontal, 12).padding(.vertical, 11)
+                .background(RoundedRectangle(cornerRadius: 9).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(k.line, lineWidth: 1))
+            KButton(busy ? "کمی صبر کنید…" : "ثبت پیشنهاد", primary: true) { add() }.disabled(busy)
+            if !note.isEmpty { Callout(note, state?.said == note ? k.ok : k.warn) }
+            if let s = state, !s.mine.isEmpty {
+                Text("پیشنهادهای شما (\(Sub.fa(String(s.mine.count))) از \(Sub.fa(String(s.max))))").font(k.font(k.base, .bold)).foregroundColor(k.text)
+                ForEach(s.mine) { g in
+                    Box(pad: 10) {
+                        HStack(spacing: 10) {
+                            Text(g.name).font(k.font(k.base, .bold)).foregroundColor(k.text).frame(maxWidth: .infinity, alignment: .leading)
+                            if g.have { Muted("✓ در برنامه هست", small: true) }
+                            Button { go(del: g.id) } label: { Image(systemName: "trash").font(.system(size: 17)).foregroundColor(k.muted).frame(width: 44, height: 44) }
+                                .buttonStyle(.plain).disabled(busy).accessibilityLabel("برداشتن " + g.name)
+                        }
+                    }
+                }
+            }
+        }
+        .task { if state == nil { go() } }
+    }
+
+    private func add() {
+        let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        if n.count < 2 { note = "اول اسم بازی را بنویسید." } else { go(add: n) }
+    }
+
+    private func go(add: String = "", del: String = "") {
+        guard !busy else { return }
+        busy = true
+        Task { @MainActor in
+            let (code, j) = await Gamefa.server(Wish.path(Gamefa.token, add: add, del: del))
+            busy = false
+            guard code == 200, let s = Wish(j) else {
+                note = "انجام نشد. " + Gamefa.failText(code)
+                return
+            }
+            state = s
+            note = s.error.isEmpty ? s.said : s.error
+            if !add.isEmpty && s.error.isEmpty { name = "" }
         }
     }
 }
@@ -139,7 +228,7 @@ struct GuidePanel: View {
         ]),
         ("دوبله", [
             "در تنظیمات زیرنویس بازی «Speaker Names» را روشن کنید (اگر بازی آن را دارد) تا هر شخصیت با صدای خودش حرف بزند.",
-            "GTA VI: بدون نام گوینده دوبله پخش نمی‌شود. بازی‌های دیگر: جملهٔ بدون نام با یک صدای ثابت گفته می‌شود. The Witcher 3 و Elden Ring نام گوینده ندارند، پس همیشه یک صدا دارند.",
+            "GTA VI: بدون نام گوینده دوبله پخش نمی‌شود. بازی‌های دیگر: جملهٔ بدون نام هم گفته می‌شود: با صدای خود شخصیت، اگر از متن بازی معلوم باشد؛ وگرنه با یک صدای ثابت. The Witcher 3 و Elden Ring نام گوینده ندارند، پس همیشه یک صدا دارند.",
             "Kingdom Come: Deliverance II: زیرنویس و «Speaker name» در Settings › Game Settings هستند و «Speaker name» از اول خاموش است.",
             "دوبله از گوشی پخش می‌شود. صدای رسانهٔ گوشی را زیاد کنید.",
         ]),

@@ -59,6 +59,7 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
     /** (a goal stays on the screen for minutes; two goals or messages may share most of their words) */
     private var saidTexts = SaidOnce(for: 900, texts: true)
     private var playingKind = Kind.story
+    private var whoSaid = WhoSaid()
     private(set) var extra = 0
     private var lastId: UInt64?
     private var player: AVAudioPlayer?
@@ -149,11 +150,12 @@ final class Dub: NSObject, AVAudioPlayerDelegate {
             }
         } else { extra += 1 }
         let g = game
-        let p = Pending(Dub.key(en, g), now, kind)
+        let by = kind == .story ? whoSaid.named(g, en, now) : en
+        let p = Pending(Dub.key(by, g), now, kind)
         queue.append(p)
         asked += 1
         Task { @MainActor in
-            let f = await self.fetch(p.key, en, fa, g, kind != .story)
+            let f = await self.fetch(p.key, by, fa, g, kind != .story)
             p.file = f
             p.failed = f == nil
             self.next()

@@ -203,7 +203,11 @@ enum Sub {
  * or card 2"; the bank's logo; the payment's kind said with the receipt): gtr 0.65.0's `pay`; the cards alone from a server before it.
  */
 struct PayTo {
-    struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String; var copy = true /* gtr 0.82.2, PayPal's «با پشتیبانی تماس بگیرید»: words, nothing to copy */ }
+    struct Number: Identifiable { let id: String; let label: String; let show: String; let note: String; var copy = true /* gtr 0.82.2, PayPal's «با پشتیبانی تماس بگیرید»: words, nothing to copy */
+        /** the support's Telegram (owner 2026-12-29, PayPal: "no copy button there, only a button that opens the support's Telegram"); nil = a number */
+        var opens: URL? { id.range(of: "^https://t\\.me/[A-Za-z0-9_]{4,40}$", options: .regularExpression) == nil ? nil : URL(string: id) }
+        var words: String { opens != nil && label.hasSuffix("؛ آیدی") ? String(label.dropLast("؛ آیدی".count)) : label }
+    }
     /** plan, way, amount (owner 2026-12-27: "PayPal too, 5 dollars, for a year only"): it is for that plan only, says the payment's kind itself, has its own money */
     struct Place: Identifiable { let id: Int; let title: String; let who: String; let logo: String; let numbers: [Number]; var plan = "", way = "", amount = "" }
     struct Way: Identifiable { let id: String; let name: String; let note: String }
@@ -462,10 +466,13 @@ struct SubPanel: View {
                 }
                 .frame(maxWidth: .infinity)
                 // (owner 2026-12-23: "an icon before the number, not the copy button; and write: to copy, press the icon")
-                if c.numbers.contains(where: { $0.copy }) { Muted(c.numbers.first { $0.id == copied }.map { $0.label + " کپی شد ✓" } ?? "برای کپی، روی آیکن کنار \(c.way.isEmpty ? "شماره" : "آیدی") بزنید.", small: true) }
+                // (owner 2026-12-29: not over PayPal's: "contact the support" and the id, nothing more)
+                if let done = c.numbers.first(where: { $0.id == copied }) { Muted(done.label + " کپی شد ✓", small: true) }
+                else if c.way.isEmpty, c.numbers.contains(where: { $0.copy && $0.opens == nil }) { Muted("برای کپی، روی آیکن کنار شماره بزنید.", small: true) }
                 ForEach(c.numbers) { n in
-                    Muted(n.label, small: true).padding(.top, 8)
-                    HStack(spacing: 10) {
+                    Muted(n.words, small: true).padding(.top, 8)
+                    if let u = n.opens { KButton("باز کردن تلگرام پشتیبانی", primary: true) { openURL(u) } }
+                    else { HStack(spacing: 10) {
                         if n.copy { Button { copy(n.id, n.id) } label: {
                             Image(systemName: copied == n.id ? "checkmark" : "doc.on.doc").font(.system(size: 18)).foregroundColor(k.accentUi)
                                 .frame(width: 44, height: 44)
@@ -477,7 +484,7 @@ struct SubPanel: View {
                             .environment(\.layoutDirection, .leftToRight)
                             .lineLimit(1).minimumScaleFactor(0.5)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity) }
                     if !n.note.isEmpty { Muted(n.note, small: true) }
                 }
             }

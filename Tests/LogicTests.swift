@@ -348,8 +348,23 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual([p.placeFor("m1", 1), p.placeFor("m12", 1), p.placeFor("m1", 0)], [0, 1, 0])
         XCTAssertEqual(p.places[1].amount, "۵ دلار")
         XCTAssertEqual(p.places.map { $0.numbers[0].copy }, [true, false])   // (owner 2026-12-28: no e-mail, "contact the support": nothing to copy)
+        // (owner 2026-12-29: a button that opens the support's Telegram, nothing to copy; a number is never opened)
+        let tg = PayTo.Number(id: "https://t.me/gamefa_test", label: "تماس بگیرید؛ آیدی", show: "t.me/gamefa_test", note: "")
+        XCTAssertEqual(tg.opens?.absoluteString, "https://t.me/gamefa_test")
+        XCTAssertEqual(tg.words, "تماس بگیرید")
+        for id in ["6037991234567893", "https://t.me.example.com/abcd", "https://example.com/t.me/abcd"] { XCTAssertNil(PayTo.Number(id: id, label: "x", show: id, note: "").opens) }
         XCTAssertEqual(Sub.paid(["price": 0, "amount": "۵ دلار"]), "۵ دلار")
         XCTAssertTrue(Sub.paid(["price": 150000, "amount": ""]).hasSuffix(" تومان"))
+    }
+
+    /** the games asked for (owner 2026-12-29): the server's list, and a name that is whole in the address */
+    func testWish() throws {
+        let w = try XCTUnwrap(Wish(["ok": true, "max": 5, "said": "x", "mine": [["id": "gta5", "name": "Grand Theft Auto V", "have": false]]]))
+        XCTAssertEqual([w.mine[0].id, w.mine[0].name, w.said, w.error], ["gta5", "Grand Theft Auto V", "x", ""])
+        XCTAssertNil(Wish(["error": "key"]))
+        XCTAssertEqual(Wish.path("k", add: "a&b=ج 5+"), "/wish?p=ios&key=k&add=a%26b%3D%D8%AC%205%2B")
+        XCTAssertEqual(Wish.path("k", del: "gta5"), "/wish?p=ios&key=k&del=gta5")
+        XCTAssertNotNil(URL(string: "https://x" + Wish.path("k", add: "دیز گان ۵")))
     }
 
     /** F224: a Persian line beginning with a Latin word keeps its order; the read areas' names are Persian */
