@@ -52,7 +52,13 @@ enum Sub {
         set { d.set(try? JSONEncoder().encode(newValue), forKey: "gamefa_sub") }
     }
 
-    static func forget() { d.removeObject(forKey: "gamefa_sub") }
+    static func forget() {
+        d.removeObject(forKey: "gamefa_sub")
+        d.removeObject(forKey: "gamefa_sub_number")
+    }
+
+    /** 1.0.22 (owner 2026-12-29): the member's subscription number, shown under the account; "" while the server has not told it */
+    static var number: String { d.integer(forKey: "gamefa_sub_number") > 0 ? String(d.integer(forKey: "gamefa_sub_number")) : "" }
 
     static var allowed: Bool { Gamefa.demo || state.active(now) }
     static var said: Bool { Gamefa.demo || state.said }
@@ -62,7 +68,7 @@ enum Sub {
     static func ask(timeout: TimeInterval = 20, shop: Bool = false) async -> (Int, [String: Any]) {
         guard !Gamefa.token.isEmpty else { return (0, [:]) }
         let key = Gamefa.token
-        let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&pp=1&key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
+        let (code, j) = await Gamefa.server("/sub?tg=1&nc=1&pp=1&num=1&key=" + key + (shop ? "&pay=1" : ""), timeout: timeout)   // (pay=1: the banks' logos too)
         if key == Gamefa.token { heard(code, j) }
         return (code, j)
     }
@@ -79,6 +85,7 @@ enum Sub {
 
     static func heard(_ code: Int, _ j: [String: Any]) {
         if let s = of(code, j, now) { state = s }
+        if code == 200, let n = (j["number"] as? NSNumber)?.intValue, n > 0 { d.set(n, forKey: "gamefa_sub_number") }
     }
 
     /** what a member who may not translate now is told */

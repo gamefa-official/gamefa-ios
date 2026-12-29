@@ -344,6 +344,10 @@ struct GamefaRows: View {
                     Text("خروج").font(k.font(k.base - 0.5)).foregroundColor(k.err)
                 }
             }
+            if !Sub.number.isEmpty {
+                Text("شمارهٔ اشتراک: \u{2066}\(Sub.number)\u{2069}").font(k.font(k.base - 1)).foregroundColor(k.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 12)
+            }
             InstallRow()
             Line()
             SettingRow(icon: "chevron.left.forwardslash.chevron.right", label: "مجوزهای متن‌باز", action: { if let u = URL(string: "https://github.com/gamefa-official/gamefa-ios") { openURL(u) } }) { Chevron() }
