@@ -28,6 +28,7 @@ final class SubTests: XCTestCase {
         XCTAssertEqual(l.map { $0.0 }, ["مدت", "مبلغ", "تاریخ واریز", "شروع اشتراک", "پایان اشتراک", "باقی‌مانده"])
         XCTAssertEqual(l.map { $0.1 }, ["۶ ماهه", "۵۰۰٬۰۰۰ تومان", String(Int(now - 7200)), String(Int(now)), String(Int(until)), "۱۸۰ روز"])
         // (given by the owner, or the server not reached: only the end)
+        XCTAssertEqual(Sub.mine(["number": 219_872], now + 60, now) { _ in "" }.last?.1, "219872")
         XCTAssertEqual(Sub.mine([:], now + 60, now) { _ in "" }.map { $0.0 }, ["پایان اشتراک", "باقی‌مانده"])
     }
 

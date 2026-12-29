@@ -136,6 +136,7 @@ enum Sub {
         if n("start") > 0 { l.append(("شروع اشتراک", on(n("start")))) }
         l.append(("پایان اشتراک", on(until)))
         l.append(("باقی‌مانده", fa(String(max(1, Int(((until - now) / 86400).rounded(.up))))) + " روز"))
+        if let i = (j["number"] as? NSNumber)?.intValue, i > 0 { l.append(("شمارهٔ اشتراک", String(i))) }
         return l
     }
 
