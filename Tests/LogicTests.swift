@@ -192,10 +192,12 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Server.pick("ir", now: ir, ms: [tr: 10]), tr)
         XCTAssertEqual(Server.pick("ir", now: ir, ms: [b: 90, tr: 10]), tr)
         // owner 2026-12-23: app2.gamefa.net when neither of the first two answers, the last app.gamefa.com
-        let net = Server.net
+        let net = Server.net, info = Server.info
         for c in ["ir", "tr", "auto"] {
             XCTAssertEqual(Server.pick(c, now: ir, ms: [net: 80, b: 20]), net)
             XCTAssertEqual(Server.pick(c, now: ir, ms: [b: 20]), b)
+            // (1.0.23, owner 2027-01-01: app.gamefa.info between them)
+            XCTAssertEqual(Server.pick(c, now: ir, ms: [info: 80, b: 20]), info)
             XCTAssertEqual(Server.pick(c, now: net, ms: [ir: 90, net: 20]), ir)
             XCTAssertEqual(Server.pick(c, now: net, ms: [:]), net)
         }
@@ -207,10 +209,10 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Server.pick("auto", now: tr, ms: [ir: 30, tr: 40]), ir)
         XCTAssertEqual(Server.pick("auto", now: tr, ms: [:]), tr)
         // owner 2026-12-23: app.diginoy.com and app2.diginoy.com, then app2.gamefa.net, the last app.gamefa.com
-        XCTAssertEqual(Set(Server.order), Set([ir, tr, net, b]))
-        XCTAssertEqual(Server.order.count, 4)
+        XCTAssertEqual(Set(Server.order), Set([ir, tr, net, info, b]))
+        XCTAssertEqual(Server.order.count, 5)
         XCTAssertEqual(Server.order.first, Server.now)
-        XCTAssertEqual(Server.order.dropFirst().filter { $0 != Server.now }, [ir, tr, net, b].filter { $0 != Server.now })
+        XCTAssertEqual(Server.order.dropFirst().filter { $0 != Server.now }, [ir, tr, net, info, b].filter { $0 != Server.now })
     }
 
     func testFontsAreBundled() {

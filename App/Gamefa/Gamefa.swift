@@ -120,12 +120,14 @@ enum Gamefa {
  * two names, the second through the CDN) and server 2 (Turkey: the same translations and voices). [choice] says which goes
  * first; the other one takes over by itself when it does not answer. «خودکار» measures both.
  * 1.0.5 (owner 2026-12-23): app.diginoy.com and app2.diginoy.com first, then app2.gamefa.net ([net]: server 2 under a name of
- * another domain, for the day diginoy.com does not work), the last app.gamefa.com.
+ * another domain, for the day diginoy.com does not work), the last app.gamefa.com. 1.0.23 (owner 2027-01-01): [info] before it, server 2
+ * once more, under a domain whose DNS is with another company than all the others'.
  */
 enum Server {
     static let turkey = "https://app2.diginoy.com"
     static let net = "https://app2.gamefa.net"
-    private static let spare = [net, Gamefa.backup]
+    static let info = "https://app.gamefa.info"
+    private static let spare = [net, info, Gamefa.backup]
     static let choices = [("auto", "خودکار"), ("ir", "ایران"), ("tr", "ترکیه")]
     private static let lock = NSLock()
     private static var nowUrl = Gamefa.main
@@ -150,7 +152,7 @@ enum Server {
     static var nowText: String {
         let n = now
         lock.lock(); let t = times[n] ?? 0; lock.unlock()
-        return (n == turkey || n == net ? "ترکیه" : "ایران") + (t > 0 ? " (\(t) میلی‌ثانیه)" : "")
+        return (n == turkey || n == net || n == info ? "ترکیه" : "ایران") + (t > 0 ? " (\(t) میلی‌ثانیه)" : "")
     }
 
     /**
