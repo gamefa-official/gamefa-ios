@@ -220,12 +220,32 @@ final class Cfg {
 
     static let games = ["gta6", "rdr2", "gowr", "re9", "cyberpunk", "witcher3", "ds2", "eldenring", "pbz", "mw4", "bf6", "kcd2", "crimson", "plague1", "plague2", "alanwake2", "alanwakean", "aragami", "ac2", "acodyssey", "acvalhalla", "deadofnight", "arkhamcity", "arkhamorigins", "bayonetta", "beyondgoodevil", "bioshock", "bioshock2", "borderlands3", "codcw", "callisto", "clairobscur", "condemned2", "contradiction", "control", "crash4", "crisol", "darksouls", "darksouls2", "thedarkness", "darksiders", "deadspace", "deadspace2", "deadtake", "ds1", "deusexmd", "dmc5", "dispatch", "dmcdmc", "doomda", "evilwithin2", "ff7r", "fnafsb", "tsushima", "yotei", "gow2018", "gow3", "gowascension", "haloinfinite", "hellblade1", "hitman3", "hfw", "hzd", "infamous", "invisiblehours", "kanelynch", "tlou2", "mafia2", "mafia1", "mafiaold", "medievil", "mgr", "mgsgz", "mgsv", "metro2033", "metroexodus", "shadowofmordor", "shadowofwar", "mk1", "mk11", "myst", "narutostorm4", "ng3", "ngsigma", "ngsigma2", "nioh", "observation", "order1886", "persona4", "pragmata", "popsands", "rdrevolver", "remothered2", "remotheredred", "remothered1", "re2", "re3", "re4", "re5", "re6", "re7", "re1", "rerev", "re8", "returnal", "risetr", "saros", "hellblade2", "shadowwarrior2", "silenthillf", "townfall", "soma", "soulcalibur6", "southmidnight", "southpark", "spiderman", "miles", "wakesdeep", "tombraider", "uncharted3", "uncharted4", "unchartedll", "spacemarine", "witcher1", "yakuza0", "yakuza3", "yakuza4", "yakuza5", "yakuzakiwami", "yakuzakiwami2"]
 
+    /// 1.0.23 (130 games in the list): the games played last, newest first; before they were kept, the ones left once (each keeps its profile)
+    static func lastGames(_ d: UserDefaults = .standard) -> [String] {
+        if let s = d.string(forKey: "games_last") { return s.split(separator: ",").map(String.init) }
+        return d.dictionaryRepresentation().keys.filter { $0.hasPrefix("prof_") }.map { String($0.dropFirst(5)) }.sorted()
+    }
+
+    static func once(_ ids: [String], _ most: Int) -> [String] {
+        var seen = Set<String>()
+        return Array(ids.filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(most))
+    }
+
+    /// the list with the games played last at its head, and how many they are; as it was for who has played one game only
+    static func lastFirst(_ list: [(String, String)], _ last: [String]) -> (list: [(String, String)], top: Int) {
+        let top = once(last, 99).compactMap { id in list.first { $0.0 == id } }.prefix(5)
+        if top.count < 2 { return (list, 0) }
+        return (Array(top) + list.filter { g in !top.contains { $0.0 == g.0 } }, top.count)
+    }
+
     /// The game chosen in Play: the player's own profile last used for it, or the built-in one.
     func playGame(_ game: String, _ d: UserDefaults = .standard) {
         let p = activeProfile()
         let now = p.map { Cfg.s($0, "game") } ?? ""
         if now == game { return }
+        let before = Cfg.lastGames(d)
         if let p = p { d.set(Cfg.s(p, "id"), forKey: "prof_" + now) }
+        d.set(Cfg.once([game, now] + before, 6).joined(separator: ","), forKey: "games_last")
         let last = d.string(forKey: "prof_" + game) ?? ""
         let own = profiles().contains { Cfg.s($0, "id") == last && Cfg.s($0, "game") == game }
         if let id = own ? last : builtins().first(where: { Cfg.s($0, "game") == game }).map({ Cfg.s($0, "id") }) { useProfile(id) }

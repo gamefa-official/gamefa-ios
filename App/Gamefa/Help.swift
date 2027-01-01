@@ -137,7 +137,7 @@ struct WishPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Muted("دوست دارید کدام بازی به گیمفا اضافه شود؟ اسمش را فارسی یا انگلیسی بنویسید. پیشنهادها شمرده می‌شوند؛ پیشنهاد به معنی اضافه شدن حتمی نیست.")
-            TextField("مثلاً: Days Gone یا دیز گان", text: $name)
+            TextField("مثلاً: Uncharted یا آنچارتد", text: $name)
                 .font(k.font(k.base)).foregroundColor(k.text)
                 .autocorrectionDisabled().submitLabel(.send).onSubmit { add() }
                 .padding(.horizontal, 12).padding(.vertical, 11)

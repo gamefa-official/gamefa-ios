@@ -172,7 +172,8 @@ struct PlayPanel: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("games")
             .sheet(isPresented: $pickGame) {
-                PickSheet(title: "بازی شما", unit: "بازی", note: Self.gameNote, options: list, value: now) { id in
+                let menu = Cfg.lastFirst(list, [now] + Cfg.lastGames())
+                PickSheet(title: "بازی شما", unit: "بازی", note: Self.gameNote, options: menu.list, top: menu.top, value: now) { id in
                     pickGame = false
                     if id != now { m.cfg.playGame(id) }
                 }

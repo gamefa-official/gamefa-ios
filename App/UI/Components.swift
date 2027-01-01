@@ -237,6 +237,8 @@ struct PickSheet: View {
     let unit: String
     let note: String
     let options: [(String, String)]
+    /// how many at the head of [options] are the ones used last, under a heading of their own
+    var top = 0
     let value: String
     let changed: (String) -> Void
     @State private var bottoms: [Int: CGFloat] = [:]
@@ -280,6 +282,10 @@ struct PickSheet: View {
                     VStack(spacing: 2) {
                         if shown.isEmpty { Text("چیزی با این نام در فهرست نیست.").font(k.font(k.base - 1)).foregroundColor(k.muted).padding(14) }
                         ForEach(shown, id: \.self) { i in
+                            if top > 0, asked.isEmpty, i == 0 || i == top {
+                                Text(i == 0 ? "آخرین بازی‌های شما" : "همهٔ بازی‌ها").font(k.font(k.base - 1, .bold)).foregroundColor(k.muted)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 10)
+                            }
                             row(i).id(i)
                                 .background(GeometryReader { g in
                                     Color.clear.preference(key: RowEnds.self, value: [i: g.frame(in: .named("pick")).maxY])
