@@ -15,6 +15,8 @@ struct PlayPanel: View {
     @State private var clearedAt: UInt64 = 0
     @State private var full = false
     @State private var pickGame = false
+    /// (kept for this copy by OwnPlace; here only so that the page is drawn again)
+    @State private var placeMeant = ""
     /** the live translations full screen */
     @State private var liveFull = false
     @State private var snap: SnapResult?
@@ -192,6 +194,19 @@ struct PlayPanel: View {
                 .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
                 .overlay(RoundedRectangle(cornerRadius: 11).stroke(k.warn, lineWidth: 1.5))
                 .accessibilityIdentifier("wrong-game")
+            }
+            if placeMeant != m.cfg.str("profile") && OwnPlace.told(m.cfg) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("جای خواندن زیرنویس عوض شده").font(k.font(k.base, .bold)).foregroundColor(k.text)
+                    Text("در نسخهٔ خودتان از تنظیمات این بازی، برنامه جایی غیر از جای معمول زیرنویس را می‌خواند؛ برای همین شاید هیچ جمله‌ای نیاید.")
+                        .font(k.font(k.base - 1)).foregroundColor(k.muted).fixedSize(horizontal: false, vertical: true)
+                    KButton("برگشت به جای پیشنهادی", primary: true) { OwnPlace.back(m.cfg) }
+                    KLink("همین‌طور خوب است") { OwnPlace.meant(m.cfg); placeMeant = m.cfg.str("profile") }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 11).fill(k.panel2))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(k.warn, lineWidth: 1.5))
+                .accessibilityIdentifier("own-place")
             }
         }
         .padding(.top, 14)
